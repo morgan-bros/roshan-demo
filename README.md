@@ -30,3 +30,31 @@ Removing only downloaded audio does not delete study progress. A UI update repla
 only the app-shell cache, not the completed audio pack. A future app-shell release
 must bump the shell version in \`assets/pwa-shared.js\`; the audio pack version and
 index should change only if the actual recording set changes.
+
+## Mobile update
+
+Open Roshan once online after a host update. Keep the same installed icon and
+browser profile. Do not clear site data to update. Close and reopen after the
+new shell is ready. Vocabulary progress and Reading state are independent
+from app and audio caches.
+
+- **Study** links to guided terms, self-rated flashcards and vocabulary quizzes.
+  **Reading** opens timed reading. **More** holds reference pages, backups
+  and the experimental Shadowing Lab. Lab comparisons are not pronunciation grades.
+- **Offline** offers all recordings, the full WLC or ChiMiShe curriculum,
+  or an individual WLC week / ChiMiShe chapter, section or semester. The picker
+  uses published source memberships rather than inferring groups from filenames.
+  Only existing weeks with recordings appear; supplements are a separate choice.
+  Already-saved recordings count for every applicable selection.
+- **Reading → Reading backups and results** saves and restores completed reading
+  history on a compatible catalogue. Preview before replacing saved reading
+  history. Finish a running session before exporting. The results export is
+  distinct from the restorable reading backup and vocabulary backups.
+- On iPhone use Safari's Add to Home Screen action, then open the installed
+  app before downloading recordings or beginning real study. Test offline
+  before relying on it. A documented installation path does not certify the
+  first full download or playback on a particular device.
+
+To regenerate the audio picker after changes to the catalogue or recording
+index, run `python tools/build-audio-scopes.py .` and validate the generated
+scope membership against the corresponding published media index.

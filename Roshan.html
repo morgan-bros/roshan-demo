@@ -2130,13 +2130,26 @@ async function play(r) {
   else audio.currentTime = 0;
   try { await audio.play(); } catch (e) {
     // AbortError = we moved on before the clip loaded; NotAllowedError = browser wants a tap first. Neither is a missing file.
-    if (!e || (e.name !== 'AbortError' && e.name !== 'NotAllowedError')) toast('Audio could not be opened. Keep the media folder beside index.html.');
+    if (!e || (e.name !== 'AbortError' && e.name !== 'NotAllowedError')) toastMissing(audio.currentSrc || audio.src);
   }
   syncPlayButtons();
 }
+function missingRecording(path) {
+  if (location.protocol === 'file:') return 'Audio could not be opened. Keep the media folder beside Roshan.html.';
+  if (navigator.onLine === false && window.RoshanPwa && path) {
+    const root=new URL('./',location.href), cache=RoshanPwa.names(root).audioCache;
+    caches.match(new URL(path,root).href,{cacheName:cache}).then(saved=>{
+      if (!saved) toast('Recording not saved offline. Reconnect to Wi-Fi, then open Offline to download its audio pack.');
+      else toast('This saved recording could not be played. Try replaying it.');
+    }).catch(()=>toast('Audio could not be played offline.'));
+    return null;
+  }
+  return 'Audio could not be played. Check your connection and try again.';
+}
+function toastMissing(path) {const message=missingRecording(path);if(message)toast(message);}
 function stopAudio() { audio.pause(); playingKey = null; syncPlayButtons(); }
 for (const ev of ['play', 'pause', 'ended']) audio.addEventListener(ev, syncPlayButtons);
-audio.addEventListener('error', () => { if (playingKey) toast('Audio could not be opened. Keep the media folder beside index.html.'); });
+audio.addEventListener('error', () => { if (playingKey) toastMissing(audio.currentSrc || audio.src); });
 const svg = (inner, size = 18, extra = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; if (extra) s.setAttribute('class', extra); return s; };
 const playIcon = (size = 18) => svg('<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>', size);
 const speakerIcon = (size = 22) => svg('<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', size);
@@ -2198,16 +2211,36 @@ function parseRoute() {
   if (view === 'lesson') return { view, day: arg };
   return { view: App.views[view] ? view : 'home', arg };
 }
-const NAV_ORDER = ['home', 'lesson', 'sources', 'study', 'practice', 'quiz', 'lab', 'map', 'settings'];
+const mobilePrimary = [
+  ['home','Home','#home'], ['lesson','Lessons',null], ['study','Study','#learn'],
+  ['reading','Reading','#quiz/reading'], ['settings','More','#more'],
+];
 function buildNav() {
   const nav = $('#nav'); nav.replaceChildren();
-  const rank = item => { const i = NAV_ORDER.indexOf(item.id); return i < 0 ? 99 : i; };
-  for (const item of [...App.nav].sort((a, b) => rank(a) - rank(b))) nav.append(el('button', { dataset: { nav: item.id }, onclick: () => {
-    if (item.id === 'lesson') go('#lesson/' + encodeURIComponent((lastLesson && dayByKey.has(lastLesson)) ? lastLesson : latestDay.key));
-    else go('#' + item.id);
-  } }, item.label));
+  for (const [id,label,hash] of mobilePrimary) nav.append(el('button', { type:'button', dataset:{nav:id}, onclick:() => {
+    go(hash || '#lesson/' + encodeURIComponent(lastLesson && dayByKey.has(lastLesson) ? lastLesson : latestDay.key));
+  }}, label));
 }
-function setNav(view) { for (const b of document.querySelectorAll('[data-nav]')) { if (b.dataset.nav === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } }
+function setNav(view) {
+  const route=parseRoute();
+  const active=view==='quiz' && route.arg==='reading' ? 'reading'
+    : ['practice','quiz','learn','study'].includes(view) ? 'study'
+    : ['more','sources','source-audio','settings','map','lab'].includes(view) ? 'settings' : view;
+  for (const b of document.querySelectorAll('[data-nav]')) {
+    if (b.dataset.nav===active) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  }
+}
+const launch = (label, hash, className) => el('button',{type:'button',class:className,onclick:()=>go(hash)},label);
+App.views.learn = () => main.append(el('section',{class:'card setup roshan-study-hub'},
+  el('h1',{},'Study'),
+  el('p',{class:'meta'},'Choose how you want to work with vocabulary.'),
+  el('div',{class:'actions'},launch('Learn new words','#study','primary'),launch('Review flashcards','#practice'),launch('Test yourself','#quiz'))));
+App.views.more = () => main.append(el('section',{class:'card setup'},
+  el('h1',{},'More'),
+  el('p',{class:'meta',id:'roshan-build-label'},'Roshan · December mobile update'),
+  el('div',{class:'actions'},launch('Source Index','#sources'),launch('Memory Map','#map'),launch('Settings and backups','#settings')),
+  el('details',{class:'roshan-experiments'},el('summary',{},'Experimental'),el('p',{class:'meta'},'Listen, record yourself, and compare by ear.'),launch('Shadowing Lab','#lab'))));
 $('#brand').addEventListener('click', e => { e.preventDefault(); go('#home'); });
 document.querySelector('a.skip[href="#main"]')?.addEventListener('click', event => {
   event.preventDefault(); main.tabIndex = -1; main.focus({ preventScroll: true });
@@ -2311,6 +2344,18 @@ function renderHome() {
     hero.append(el('div', {}, el('p', { class: 'eyebrow' }, isChimishe ? 'Start with a source group' : 'Latest lesson'), el('h2', {}, weekName(latestDay.week) + ' · ' + dayTitle(latestDay)), el('p', {}, data.scope_note || '')),
       el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => startQuick(latestDay) }, isChimishe ? 'Practice this group' : 'Practice this day'), el('button', { onclick: () => go('#lesson/' + encodeURIComponent(latestDay.key)) }, 'Open lesson')));
   }
+  const resumableModes = typeof App.resumeOptions === 'object'
+    ? Object.values(App.resumeOptions).map(get => get()).filter(Boolean) : [];
+  if (resumableModes.length) {
+    const prior = hero.querySelector('.actions');
+    if (!resumable) for (const button of prior.querySelectorAll('.primary')) button.classList.remove('primary');
+    const continuation = el('div',{class:'actions roshan-continue'}, ...resumableModes.map(({label,hash})=>launch(label,hash,'primary')));
+    if (resumable) hero.append(continuation); else hero.insertBefore(continuation,prior);
+  }
+  if (due.length) hero.append(el('div',{class:'actions'},el('button',{type:'button',onclick:()=>{
+    if (resumable && !confirm('Replace your unfinished flashcard session? Word progress already saved will stay.')) return;
+    startSession({scope:'due',title:'Quick due review',terms:uniqueTerms(due).sort((a,b)=>progressFor(a.id).due-progressFor(b.id).due).slice(0,5)});
+  }},'Review ' + Math.min(5,uniqueTerms(due).length) + ' due words')));
   main.append(hero);
   const pile = reviewPile();
   main.append(el('div', { class: 'stats', id: 'home-stats' },
@@ -2671,6 +2716,7 @@ function validQuizState(q, allowAliases = false) {
   return q.results.length === expected && q.results.every((r, i) => r && r.k === q.queue[i] && typeof r.ok === 'boolean');
 }
 const valid = q => validQuizState(q);
+(App.resumeOptions ||= {}).quiz = () => valid(quiz) ? {label:'Continue quiz',hash:'#quiz/go'} : null;
 App.sessionValidators.quiz = validQuizState;
 function checkQuizState() {
   if (quiz) {
@@ -3215,7 +3261,7 @@ function scopes() {
     { id: 'day', label: dayTitle(d), terms: dayT, title: weekName(d.week) + ' · ' + dayTitle(d) },
     { id: 'week', label: weekName(d.week), terms: weekT, title: weekName(d.week) },
     { id: 'audio', label: 'All with recordings', terms: all, title: 'All with recordings' },
-    { id: 'weak', label: 'My weakest', terms: tried, title: 'My weakest', ordered: true },
+    { id: 'weak', label: 'Lowest rhythm scores', terms: tried, title: 'My weakest', ordered: true },
   ];
 }
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -3255,15 +3301,15 @@ function renderSetup() {
   draw();
   main().append(el('section', { class: 'card setup lab-setup' },
     el('p', { class: 'eyebrow' }, 'Shadowing lab'), el('h2', {}, 'Say it back to the native recording'),
-    el('p', { class: 'meta' }, 'Hear the native recording, say it back, see how close your rhythm and length are. Lab audio is recorded and compared on this computer.'),
+    el('p', { class: 'meta' }, 'Listen to the original recording, record yourself, and play both to compare by ear. Your microphone audio stays on this device.'),
     el('details', { class: 'lab-first-use', style: 'margin:14px 0' },
       el('summary', {}, 'First-time Lab setup'),
       el('p', { class: 'meta' }, 'Native reference waveforms are included. Normally no folder selection is needed; use the media-folder fallback only if Lab asks to unlock a recording.'),
-      el('ol', {},
+      location.protocol==='file:' ? el('ol', {},
         el('li', {}, 'Extract the complete Roshan ZIP first. Keep the Roshan app file beside its media and fonts folders.'),
         el('li', {}, 'Open Lab, choose a set and press Start, then Listen. The package includes the native reference waveforms.'),
         el('li', {}, 'Press Record and allow this page to use your microphone if asked. Repeat the recording, then compare your waveform and rhythm/length score.'),
-        el('li', {}, 'If the browser asks to unlock waveforms, press Select the media folder beside Roshan. Select the entire folder named media beside the Roshan app file, including its subfolders. Do not select the ZIP or a recording for one term. Confirm the browser folder-selection prompt.')),
+        el('li', {}, 'If the browser asks to unlock waveforms, press Select the media folder beside Roshan. Select the entire folder named media beside the Roshan app file, including its subfolders. Do not select the ZIP or a recording for one term. Confirm the browser folder-selection prompt.')) : el('p',{},'For offline use, download recordings from the Offline menu. Press Listen, then Record and allow microphone access if prompted. Choose Play both to compare.'),
       el('p', { class: 'meta' }, 'The included reference waveforms work without remembering a folder permission in the tested desktop browser. If you use the folder fallback, that selection lasts only while this page stays open; select media again if asked after refreshing or reopening. Microphone permission is separate.'),
       el('p', { class: 'meta' }, 'If recording or waveform access is unavailable, ordinary listening and self-rated study remain available.'),
       el('p', { class: 'meta lab-score-disclaimer' }, el('strong', {}, 'Practice score only. '), 'This compares loudness patterns over time and speaking duration. It is not a reliable assessment of pronunciation accuracy. Pauses, pacing, background noise and microphone differences can affect the result. Use Play both and your own listening to guide practice.')),
@@ -3334,12 +3380,12 @@ function renderSession() {
     el('section', { class: 'card lab-card' },
       el('div', { class: 'fa lab-fa', lang: 'fa', dir: 'rtl', style: 'text-align:center' }, term.canonical_term),
       el('div', { class: 'lab-en' }, s.main, s.rest ? el('span', { class: 'more' }, ' · ' + s.rest) : null),
-      el('div', { class: 'lab-where' }, whereLabel(term) + (best !== undefined ? ' · best ' + best : '')),
+      el('div', { class: 'lab-where' }, whereLabel(term)),
       el('div', { class: 'lab-wave ref' }, el('div', { class: 'lab-wave-h' }, 'Native'), refCanvas, refHint),
       usrRow,
       ring,
       status, bPick,
-      scoreBox),
+      el('details',{class:'lab-scoring-details'},el('summary',{},'Optional rhythm and duration score'),scoreBox)),
     el('div', { class: 'sticky-controls lab-controls' },
       el('div', { class: 'lab-row' }, bListen, bRec, bBoth, bAgain, bNext),
       el('div', { class: 'sub-row' }, el('div', { style: 'display:flex;gap:6px' }, bSkip, bEnd),
@@ -3399,8 +3445,8 @@ async function listen() {
         nodes.delete(recordingKey(term));
         u.ref.env = null; u.refHint.hidden = false;
         u.refHint.textContent = 'Waveform locked by the browser';
-        say('You can still listen. A page opened from disk cannot read its own audio, so scoring needs one step: choose the media folder beside this app file. Files stay on this computer.', 'warn');
-        u.blind = true; u.bPick.hidden = false;
+        say(location.protocol==='file:' ? 'For waveform scoring, choose the media folder beside Roshan.' : 'The reference waveform could not be read. Check Offline downloads or reconnect and try again.', 'warn');
+        u.blind = true; u.bPick.hidden = location.protocol !== 'file:';
       } else {
         const arr = Float32Array.from(env); envs.set(recordingKey(term), arr); persistEnv(term, arr); u.ref.env = arr; u.ref.span = arr.length;
       }
@@ -3409,7 +3455,7 @@ async function listen() {
   };
   try { await a.play(); } catch (e) {
     clearTimers(); setMode('idle');
-    if (ui === u) say(e && e.name === 'NotAllowedError' ? 'The browser wants a click first. Press Listen again.' : 'The recording could not be opened. Keep the media folder beside index.html.', 'warn');
+    if (ui === u) say(e && e.name === 'NotAllowedError' ? 'The browser wants a click first. Press Listen again.' : 'The recording could not be played. Check Offline downloads or your connection.', 'warn');
     return;
   }
   if (ui !== u) return;
@@ -3449,7 +3495,7 @@ async function record() {
   const u = ui; if (!u) return;
   stopAll(); say('');
   const epoch = micEpoch;
-  if (u.blind) { say('Scoring needs the native waveform. Choose the media folder below first.', 'warn'); u.bPick.hidden = false; return; }
+  if (u.blind) { say('The reference waveform is missing. Reconnect and try the recording again.', 'warn'); u.bPick.hidden = location.protocol !== 'file:'; return; }
   if (!envs.get(recordingKey(u.term))) { await ensureEnv(u.term); if (ui !== u || epoch !== micEpoch) return; }
   if (!envs.get(recordingKey(u.term))) { setMode('idle'); say('Press Listen first so the native waveform is ready, then Record.', 'info'); return; }
   setMode('rec'); say('Asking for the microphone…', 'info');
@@ -3585,7 +3631,7 @@ function renderDone() {
     const top = sorted.slice(0, Math.max(1, k)), low = sorted.length > 1 ? sorted.slice(-Math.max(1, k)).reverse() : [];
     cols.append(el('div', {}, el('h3', {}, 'Closest'), top.map(row)));
     if (low.length) cols.append(el('div', {}, el('h3', {}, 'Needs another go'), low.map(row)));
-    card.append(cols);
+    const details=el('details',{class:'lab-scoring-details'},el('summary',{},'Optional rhythm and duration scores')); details.append(...Array.from(card.children).slice(1),cols);card.append(el('h2',{},plural(vals.length,'recording compared','recordings compared')),details);
   }
   card.append(el('div', { class: 'actions', style: 'justify-content:center;margin-top:20px' },
     el('button', { class: 'primary', onclick: () => {
@@ -3640,7 +3686,7 @@ const labHomeCard = function (mainEl) {
     el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => App.go('#lab') }, App.speakerIcon(18), tried.length ? 'Practice speaking' : 'Try the lab'))));
 };
 labHomeCard.order = 30;
-App.homeSections.push(labHomeCard);
+// The Lab is available under More → Experimental.
 })();
 
 /* =========================================================================
@@ -4887,12 +4933,12 @@ App.homeSections.push(labHomeCard);
         'Study gives immediate answer feedback. Mistakes and skipped questions return once after the base questions, with a separate retry counter; they do not increase the base total. Introductions and skips add no answer credit. Your batch and pass position are saved. Completing a pass is practice, not permanent mastery.'],
       ['[data-nav="study"]', 'Study keyboard shortcuts',
         'Use 1–4 to answer. Space activates an available Continue; it never skips an unanswered question. S skips an unanswered question. B uses an available Back to Study. R (or P) replays an available recording; I opens available Information. Esc first closes a popup, or opens End session confirmation; Esc again cancels it. Hidden answers stay protected.'],
-      ['[data-nav="practice"]', 'Practice at your pace',
+      ['[data-nav="study"]', 'Practice at your pace',
         'Choose a scope and Persian, English, listening, or mixed flashcards. Space or Enter reveals; then 1 or Left marks Again, and 2 or Right marks Got it. R (or P) replays an enabled recording, S uses Skip, and I opens Information after reveal. Esc asks to end; Esc again cancels. Your answers schedule future reviews.'],
-      ['[data-nav="quiz"]', 'Check your recall',
-        'Under Quiz, Vocabulary tests recall without introductions or Information; Speed reading is a separate mode. For Vocabulary, choose a scope, direction, and length; use 1–4 to answer. Space or Enter activates an available Next or See results after an answer. R (or P) uses only an available recording. Esc asks to end and pauses automatic advancement; Esc again cancels. Review missed terms afterward.'],
+      ['[data-nav="study"]', 'Check your recall',
+        'Under Study, choose Test yourself to check recall without introductions or Information. For vocabulary quizzes, choose a scope, direction, and length; use 1–4 to answer. Space or Enter activates an available Next or See results after an answer. R (or P) uses only an available recording. Esc asks to end and pauses automatic advancement; Esc again cancels. Review missed terms afterward.'],
       ['#reading-level-nav', 'Browse Speed reading by level',
-        'Open Quiz, then Speed reading. The level sidebar starts at level 2 and offers 2, 2+, 3, 3+, and 4. Choose a level to see its compact passage list; the passage text stays hidden until timed reading begins. These levels are estimated practice bands, not certified ILR ratings.', 'reading'],
+        'Open Reading. The level sidebar starts at level 2 and offers 2, 2+, 3, 3+, and 4. Choose a level to see its compact passage list; the passage text stays hidden until timed reading begins. These levels are estimated practice bands, not certified ILR ratings.', 'reading'],
       ['#reading-passage-list', 'Choose one passage or several',
         'Use the passage checkboxes to build a session. You can select one or several passages across different levels; changing levels keeps your checks. Select all in this level and Clear this level affect only the level you are viewing. A checked box selects the next session; the separate green check and Completed label record an earlier completion.', 'reading'],
       ['#reading-seconds', 'Set reading time for each level',
@@ -4903,9 +4949,9 @@ App.homeSections.push(labHomeCard);
         'Start begins the first passage’s reading timer. When reading ends, answer its three questions without a timer. Next passage submits those answers and starts a fresh timer for the next passage; it does not reuse time left from the previous one. Submit session ends the final passage. Answers, full Persian and English text, and focused evidence review stay hidden until the session ends.', 'reading'],
       ['[data-nav="study"]', 'Keys follow the available controls',
         'Shortcut hints appear on buttons. Release each key before using it again. Letter shortcuts use the physical Latin key positions with English or Persian keyboard layouts. Typing fields and normal keyboard navigation keep their usual behavior. In Practice, B works only when the completed session shows Back to lesson or Back to source group. Study, Practice, and Quiz answers count toward your daily goal.'],
-      ['[data-nav="lab"]', 'Try the speaking tools',
-        'Lab lets you listen and shadow an available recording. Record asks for microphone access only when you choose it. The optional Say it check in Practice uses your browser’s online speech service. The tour starts neither tool.'],
-      ['[data-nav="map"]', 'See your progress',
+      ['[data-nav="settings"]', 'Try the speaking tools',
+        'Find Shadowing Lab under More → Experimental. It lets you listen and shadow an available recording. Record asks for microphone access only when you choose it. The optional Say it check in Practice uses your browser’s online speech service. The tour starts neither tool.'],
+      ['[data-nav="settings"]', 'See your progress',
         'Map shows words across the selected curriculum and their learning status. Hover or tap a dot for details, or click to open its lesson. With the map focused, arrow keys move between words and Enter opens a lesson.'],
       ['[data-nav="settings"]', 'Set a goal and back up',
         'More opens Settings and backup, including your daily goal and progress transfer controls for the selected curriculum. Save a backup file exports it; Import a backup previews incoming progress before Import. Export a separate backup for each curriculum. In ChiMishe, More also opens additional source recordings by filename. Replay tour is available here; its completion stays separate from learning progress.'],
@@ -4928,7 +4974,7 @@ App.homeSections.push(labHomeCard);
     return !!route && (route.view === 'home' || route.view === 'quiz' && (!route.arg || route.arg === 'reading'));
   }
   function stepTarget(step) {
-    return document.querySelector(step.selector) || (step.reading ? document.querySelector('[data-nav="quiz"]') : null);
+    return document.querySelector(step.selector) || (step.reading ? document.querySelector('[data-nav="study"]') : null);
   }
   function syncTutorialRoute() {
     if (pendingPreviewRestore && location.hash === pendingPreviewRestore.hash) {
@@ -6362,6 +6408,12 @@ App.homeSections.push(labHomeCard);
     confirmation(A.$('#main'));
   };
   A.nav.push({ id: 'study', label: 'Study' });
+  A.views['study-continue'] = () => {
+    if (!state.session || state.session.phase==='done') return A.go('#study');
+    if (state.session.status==='paused') resume(); else A.go('#study/go');
+  };
+  (A.resumeOptions ||= {}).study = () => state.session && state.session.phase!=='done'
+    ? {label:'Continue Study batch',hash:'#study-continue'} : null;
   A.startStudy = ({ scope = 'day' } = {}) => { const v = clone(state); v.prefs.scope = scope; if (commit(v)) { notice = ''; confirm = null; A.go('#study'); } };
   A.onRestore.push(keys => { if (!keys.includes('study')) return; cancelAuto(); epoch++; confirm = null; notice = ''; const saved = normalizeSaved(A.store.get('study', null)); invalidSaved = !!saved && !validate(saved); state = saved && !invalidSaved ? saved : blank(); });
   A.onRender.push(route => {
@@ -6852,7 +6904,7 @@ if (App.initTutorial) App.initTutorial();
       el('button',{type:'button','aria-pressed':String(!reading),onclick:()=>A.go('#quiz')},'Vocabulary'),
       el('button',{type:'button','aria-pressed':String(reading),onclick:()=>A.go('#quiz/reading')},'Speed reading'));
   }
-  function header(title,subtitle) {return el('div',{class:'reading-heading'},el('p',{class:'eyebrow'},'Quiz / Speed reading'),el('h1',{},title),el('p',{class:'meta'},subtitle));}
+  function header(title,subtitle) {return el('div',{class:'reading-heading'},el('p',{class:'eyebrow'},'Speed Reading'),el('h1',{},title),el('p',{class:'meta'},subtitle));}
 
   const sourceMetadata = p => p.provenance ? {...clone(p.provenance), difficulty: 'Estimated practice level ' + p.level} : {kind:'instructor', document:'READING SPEED PRACTICE 1.pdf', passageNumber:p.id, level:p.level, passagePage:p.sourcePage, questionsPage:p.questionPage, keyPage:p.keyPage};
   const sourceNote = p => {
@@ -7020,8 +7072,33 @@ if (App.initTutorial) App.initTutorial();
       for(const s of legacy.slice(0,20)){const p=byId.get(s.passageId);history.append(el('div',{class:'reading-attempt'},el('div',{},el('strong',{},p.title),el('p',{class:'meta'},new Date(s.finishedAt).toLocaleString()+' / '+fmt(s.durationSec)+' / '+(s.stage==='complete'?score(s)+'/3 correct':'Abandoned'))),
         s.stage==='complete'?el('button',{type:'button',class:'sm',disabled,onclick:()=>openReview('attempt',s.id,generation)},'Review'):null));}main.append(history);
     }
-    main.append(el('p',{class:'meta reading-storage-note'},'Reading selections, session progress and completion marks stay in this browser. Reading activity is separate from vocabulary progress: More > Save a backup does not include it, and it does not automatically follow you to another browser or computer. ',
-      el('button',{type:'button',class:'sm',disabled:!state.attempts.length&&!state.completedPassageIds.length,onclick:exportResults},'Export reading results')));
+    const input=el('input',{type:'file',accept:'.json,application/json',hidden:true});
+    const result=el('p',{role:'status',class:'meta'});
+    input.addEventListener('change',async()=>{
+      const f=input.files?.[0];input.value='';if(!f)return;
+      let candidate, snapshot=lastRaw;
+      try {
+        if (f.size>1024*1024) throw Error('File exceeds 1 MB.');
+        const p=JSON.parse(await f.text());
+        if(p.format!=='roshan-reading-backup'||p.version!==1||!validStateV2(p.state)||p.state.active||p.state.activeSession) throw Error('Choose a compatible Reading backup, not a results export.');
+        candidate=p.state;
+      } catch(e) {result.textContent=e.message||'Could not read the backup.';return;}
+      if(!routeIsReading()||!input.isConnected||state.activeSession||dirty||invalidSaved||storageError||lastRaw!==snapshot) {result.textContent='Reading changed while the file was opening. Try again.';return;}
+      const count=candidate.completedPassageIds.length;
+      result.replaceChildren(document.createTextNode('Backup: '+count+' completed passages. This replaces the '+state.completedPassageIds.length+' completed passages and saved reading history on this device. Vocabulary progress is unchanged. '),
+        el('button',{type:'button',onclick:()=>{
+          if(state.activeSession||lastRaw!==snapshot){result.textContent='Reading changed. Preview the backup again.';return;}
+          if(!window.confirm('Replace current reading progress with this backup?'))return;
+          if(commit(next=>{const revision=next.revision;const checked=clone(candidate);for(const key of Object.keys(fresh()))next[key]=checked[key];next.revision=revision;})){notice='Reading backup restored.';paint();}
+          else {result.textContent=storageError||notice||'Reading progress was not changed.';}
+        }},'Restore reading backup'),el('button',{type:'button',onclick:()=>result.replaceChildren()},'Cancel'));
+    });
+    main.append(el('details',{class:'reading-storage-note'},
+      el('summary',{},'Reading backups and results'),
+      el('p',{class:'meta'},'Save a Reading backup here before moving devices or replacing a saved history. Your vocabulary backup in More is separate. Finish any active passage first.'),
+      el('button',{type:'button',onclick:saveReadingBackup,disabled:invalidSaved||dirty||!!storageError},'Save reading backup'),
+      el('button',{type:'button',onclick:()=>input.click(),disabled:invalidSaved||dirty||!!storageError},'Preview reading backup'),
+      el('button',{type:'button',class:'sm',disabled:!state.attempts.length&&!state.completedPassageIds.length,onclick:exportResults},'Export reading results'),input,result));
   }
   function openReview(kind,id,generation) {
     if(!setupCurrent(generation))return;
@@ -7030,6 +7107,13 @@ if (App.initTutorial) App.initTutorial();
   function choosePassages() {
     read();if(state.activeSession)return paint();
     commit(next=>{next.review=null;});paint();
+  }
+  function saveReadingBackup() {
+    read();
+    if(state.activeSession||invalidSaved||storageError||dirty)return;
+    const payload={format:'roshan-reading-backup',version:1,state:clone(state)};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+    const a=el('a',{href:url,download:'Roshan Reading Backup.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   function exportedAttempt(s) {
     const p=byId.get(s.passageId);
@@ -7139,7 +7223,7 @@ if (App.initTutorial) App.initTutorial();
     const oldList=document.getElementById('reading-passage-list'),listScroll=oldList?{level:oldList.getAttribute('data-level'),top:oldList.scrollTop}:null;
     const oldQueue=document.querySelector('.reading-queue-list'),queueTop=oldQueue?.scrollTop||0;
     tickStop();closeDialog();viewVersion++;const generation=viewVersion;read();expire();passageConcealed=false;
-    const main=A.$('#main');main.replaceChildren(tabs(true));
+    const main=A.$('#main');main.replaceChildren();
     if(storageError)main.append(el('section',{class:'card reading-error',role:'alert'},el('p',{},storageError),el('button',{type:'button',class:'sm',onclick:retryStorage},'Retry storage')));
     if(notice)main.append(el('p',{class:'meta reading-sync-notice',role:'status'},notice));
     if(state.activeSession){const s=state.active,p=byId.get(s.passageId);if(s.stage==='reading')reading(main,s,p,generation);else questions(main,s,p,generation);}
@@ -7156,7 +7240,7 @@ if (App.initTutorial) App.initTutorial();
     }else{const title=main.querySelector('h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true});}window.scrollTo({top:0});}
   }
   const originalQuiz=A.views.quiz;
-  A.views.quiz=function(arg){tickStop();closeDialog();if(arg==='reading')return paint();originalQuiz(arg);if(arg!=='go'&&arg!=='done')A.$('#main').prepend(tabs(false));};
+  A.views.quiz=function(arg){tickStop();closeDialog();if(arg==='reading')return paint();originalQuiz(arg);};
   A.onRender.push(route=>{if(route.view!=='quiz'||route.arg!=='reading'){tickStop();closeDialog();viewVersion++;}else if(state.active?.stage==='reading')expire();});
   const wake=()=>{read();expire();if(routeIsReading()&&(passageConcealed&&!document.hidden||viewSignature()!==renderedSignature||state.active?.stage==='reading'&&clock===null))paint({preserveView:true});};
   const concealPassage=()=>{const article=document.querySelector('.reading-passage');if(state.active?.stage==='reading'&&article){article.replaceChildren();passageConcealed=true;}};

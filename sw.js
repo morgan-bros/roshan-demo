@@ -12,7 +12,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(shellCache);
     try {
-      // Do not fetch the audio index or a recording when installing the shell.
+      // Install only the shell and small indexes, never the recordings.
       for (const path of cfg.shell) {
         const url = keyFor(path);
         const data = await fetch(url, {cache: 'no-cache', redirect: 'error'});
@@ -107,7 +107,23 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // Navigation fragments select app views, not different network resources.
-  if (request.mode === 'navigate') url.hash = '';
+  if (request.mode === 'navigate') {
+    url.hash = '';
+    // The app chooses its catalogue from the address bar. Return the same HTML
+    // without redirecting or changing that address; no other query is accepted.
+    if (url.pathname === new URL('Roshan.html',root).pathname && ['?curriculum=chimishe','?curriculum=wlc'].includes(url.search)) {
+      url.search = '';
+      if (cfg.relative(root,url.href) === 'Roshan.html') {
+        event.respondWith((async () => {
+          const cached=await fromCompletedShell('Roshan.html');
+          if(!cached) return fetch(request);
+          // A fresh response has no response URL that can change the navigation URL.
+          return new Response(cached.body,{status:cached.status,headers:cached.headers});
+        })());
+        return;
+      }
+    }
+  }
   const relative = cfg.relative(root, url.href);
   if (relative === null) return;
   const shellPath = relative || 'index.html';
