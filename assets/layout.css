@@ -1,0 +1,48 @@
+/* Compact mode shares the desktop routes and controls, not copies of them. */
+.top .layout-menu { display:none }
+.top .layout-choice { display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap }
+:root[data-layout="mobile"] .top { position:relative }
+:root[data-layout="mobile"] .top-inner {
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"brand menu" "nav nav" "search search" "tools tools";
+  padding:.35rem .65rem;gap:.3rem .6rem;
+}
+:root[data-layout="mobile"] .top .brand b { display:block }
+:root[data-layout="mobile"] .top .layout-menu { display:block;grid-area:menu;min-height:44px;padding:.35rem .85rem }
+:root[data-layout="mobile"] .top .nav {
+  width:100%;justify-content:flex-start;max-width:none;gap:.3rem;border-radius:12px;flex-wrap:wrap;
+}
+:root[data-layout="mobile"] .top .nav button { min-height:44px;flex:1 1 auto;padding:.3rem .55rem }
+:root[data-layout="mobile"] .top .search-wrap { max-width:none;min-width:0 }
+:root[data-layout="mobile"] .top .search-wrap input { min-height:44px }
+:root[data-layout="mobile"] .top .tools { justify-content:flex-start;justify-self:stretch;flex-wrap:wrap;gap:.45rem }
+:root[data-layout="mobile"] .top .tools :is(button,select,summary) { min-height:44px }
+:root[data-layout="mobile"][data-layout-menu="closed"]:not(:has(#tutorial-overlay)) .top-inner { grid-template-areas:"brand menu" }
+:root[data-layout="mobile"][data-layout-menu="closed"]:not(:has(#tutorial-overlay)) :is(.top .nav,.top .search-wrap,.top .tools,.catalog-bar,.wallpaper-controls) { display:none }
+:root[data-layout="mobile"] main { width:100%;padding-inline:clamp(.55rem,2vw,1.1rem);min-width:0 }
+:root[data-layout="mobile"] :is(main .card,main .pane,main .actions,main .qgrid) { min-width:0 }
+:root[data-layout="mobile"] :is(main .qtext,main .qprompt,main .view-title,main .meta) { overflow-wrap:anywhere }
+:root[data-layout="mobile"] main :is(.study-question,.study-intro,.quiz-card,.flash) { padding:.6rem;max-height:none }
+:root[data-layout="mobile"] .study-exercise-body { overflow:visible;scrollbar-gutter:auto;padding:0 }
+:root[data-layout="mobile"] .study-question .qhead { padding-bottom:.35rem }
+:root[data-layout="mobile"] .study-question .qgrid { gap:.35rem }
+:root[data-layout="mobile"] main .quiz-card .qopt { min-height:48px;padding-block:.4rem;padding-inline:1.3rem }
+:root[data-layout="mobile"] .study-question .qopt .qtext.fa { line-height:1.4 }
+:root[data-layout="mobile"] .study-controls { padding:.35rem 0;margin-top:.35rem }
+:root[data-layout="mobile"] .study-controls .study-next-slot:empty { display:none }
+:root[data-layout="mobile"] .study-controls .study-primary-row { min-height:0 }
+:root[data-layout="mobile"] .study-controls .study-secondary-row { margin-top:.3rem }
+:root[data-layout="mobile"] :is(.study-shortcut,.study-question .qopt kbd) { display:none }
+:root[data-layout="mobile"] .study-credit-note { margin-top:.35rem }
+:root[data-layout="mobile"] #roshan-offline .roshan-offline-panel {
+  position:fixed;inset: auto .55rem .55rem;
+  width:auto;max-height:min(72vh,36rem);overscroll-behavior:contain;
+}
+@media (max-width:380px) {
+  :root[data-layout="mobile"] .study-question .qgrid { grid-template-columns:minmax(0,1fr) }
+}
+
+/* Short landscape screens can keep all four choices above the fold. */
+@media (min-width:540px) and (max-height:560px) {
+  :root[data-layout="mobile"] main .quiz-card .qgrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
