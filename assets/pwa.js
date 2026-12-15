@@ -7,7 +7,7 @@
   const {shellPrefix, shellCache, audioCache} = cfg.names(root);
   const capable = Boolean(navigator.serviceWorker && window.caches && window.crypto?.subtle);
   const absolute = (path) => new URL(path, root).href;
-  const wholeMB = (bytes) => Math.ceil(bytes / 1e6) + ' MB';
+  const wholeMB = (bytes) => bytes < 1e6 ? Math.ceil(bytes/1000) + ' KB' : (bytes/1e6).toFixed(bytes<10e6?1:0) + ' MB';
   const isStandalone = () => matchMedia('(display-mode: standalone)').matches
     || navigator.standalone === true;
 
@@ -17,7 +17,13 @@
   let shellError = false;
   let controls = null;
   let running = null;
-  let cachedCount = 0;
+  let savedPaths = new Set(), catalogue = null, catalogueLoading = null, catalogueError = false;
+  let chosen = null, selectionPath = [];
+  const selectionKey = 'roshan-audio-scope:' + root.pathname;
+  try {
+    const restored = JSON.parse(localStorage.getItem(selectionKey)||'[]');
+    if(Array.isArray(restored)&&restored.length<=3&&restored.every(x=>typeof x==='string'&&x.length<80)) selectionPath=restored;
+  } catch {}
   let indexPromise = null;
   let status = '';
   let lastProgress = 0;
@@ -70,16 +76,26 @@
       : shellError ? 'Could not prepare the offline app. Check storage and retry while online.'
       : 'Preparing the app for offline use. This does not download recordings.';
     controls.retryShell.hidden = !capable || !shellError || shellReady;
-    controls.audio.disabled = !shellReady || Boolean(running) || cachedCount === cfg.audioCount;
-    controls.audio.textContent = cachedCount === cfg.audioCount ? 'Audio ready offline'
-      : cachedCount ? 'Resume audio download' : 'Download all audio (' + wholeMB(cfg.audioBytes) + ')';
+    const counts = scopeSummary(chosen);
+    const offline = navigator.onLine === false;
+    controls.audio.disabled = !shellReady || Boolean(running) || !counts.total || !counts.missing || offline;
+    controls.audio.textContent = catalogueError ? 'Audio chooser unavailable'
+      : !catalogue ? 'Loading choices…' : !counts.missing ? 'Selected audio ready offline'
+      : (counts.saved ? 'Resume download' : 'Download selected audio') + ' (' + wholeMB(counts.bytes) + ')';
     controls.pause.hidden = !running;
-    controls.remove.hidden = !cachedCount;
+    controls.remove.hidden = !savedPaths.size;
     controls.remove.disabled = Boolean(running);
-    controls.progress.max = cfg.audioCount;
-    controls.progress.value = cachedCount;
-    controls.number.textContent = cachedCount.toLocaleString() + ' of '
-      + cfg.audioCount.toLocaleString() + ' recordings saved';
+    controls.reload.hidden = !catalogueError;
+    for (const field of controls.fields) field.disabled = Boolean(running);
+    controls.progress.max = counts.total || cfg.audioCount;
+    controls.progress.value = counts.saved;
+    controls.number.textContent = counts.total ? counts.saved.toLocaleString() + ' of '
+      + counts.total.toLocaleString() + ' saved for ' + chosen.label + '. '
+      + (counts.missing ? wholeMB(counts.bytes) + ' remaining.' : 'Ready offline.')
+      : 'Choose a set of recordings.';
+    controls.allSaved.textContent = savedPaths.size.toLocaleString() + ' of ' +
+      cfg.audioCount.toLocaleString() + ' saved on this device.';
+    controls.offlineHint.hidden = !offline || !counts.missing;
     controls.status.textContent = status;
   }
 
@@ -90,10 +106,10 @@
   async function refreshAudioCount() {
     if (!capable || running) return;
     try {
-      cachedCount = await caches.has(audioCache)
-        ? countPaths(await (await caches.open(audioCache)).keys()).size : 0;
+      savedPaths = await caches.has(audioCache)
+        ? countPaths(await (await caches.open(audioCache)).keys()) : new Set();
     } catch {
-      cachedCount = 0;
+      savedPaths = new Set();
     }
     draw();
   }
@@ -213,6 +229,65 @@
     return indexPromise;
   }
 
+  function scopeSummary(scope) {
+    let saved=0,bytes=0;
+    for (const [path,size] of scope?.entries || []) {
+      if (savedPaths.has(path)) saved++; else bytes+=size;
+    }
+    const total=scope?.entries.length||0;
+    return {saved, bytes, total, missing:total-saved};
+  }
+
+  async function loadCatalogue() {
+    if (!capable || catalogue || catalogueLoading) return;
+    catalogueError=false;
+    catalogueLoading=(async()=>{
+      try {
+        const [entries,response]=await Promise.all([audioIndex(),fetch(absolute('pwa-audio-scopes.json'),{redirect:'error'})]);
+        if(response.status!==200) throw Error('The recording choices could not be loaded.');
+        const doc=await response.json(), ids=new Set();
+        function node(raw,depth,parent) {
+          if(depth>3||!raw||typeof raw.id!=='string'||ids.has(raw.id)||
+            typeof raw.label!=='string'||!raw.label.trim()||raw.label.length>100||
+            !Array.isArray(raw.items)||!raw.items.length||!Array.isArray(raw.children)||raw.children.length>50) throw Error('Invalid recording choices.');
+          ids.add(raw.id);
+          const items=new Set(raw.items);
+          if(items.size!==raw.items.length||raw.items.some(i=>!Number.isInteger(i)||!entries[i]||(parent&&!parent.has(i)))) throw Error('Invalid recordings for this selection.');
+          return {id:raw.id,label:raw.label,entries:raw.items.map(i=>entries[i]),children:raw.children.map(child=>node(child,depth+1,items))};
+        }
+        if(doc.version!==1||doc.pack!==cfg.packVersion||!Array.isArray(doc.curricula)||
+           doc.curricula.map(c=>c.id).join(',')!=='wlc,chimishe') throw Error('Recording choices do not match this version.');
+        catalogue=[{id:'all',label:'All recordings',entries,children:[]},...doc.curricula.map(c=>node(c,1,null))];
+        drawChoices();
+      } catch (error) {
+        catalogueError=true;status='Could not load audio choices. Reconnect and retry.';
+      } finally {
+        catalogueLoading=null;draw();
+      }
+    })();
+    return catalogueLoading;
+  }
+
+  function drawChoices() {
+    if (!catalogue || !controls) return;
+    let nodes=catalogue, next=[];
+    controls.fields.forEach((field, depth) => {
+      const label=field.parentElement;
+      const current=nodes.find(n=>n.id===selectionPath[depth]);
+      const opts=nodes.map(n=>new Option(n.label,n.id));
+      if (depth && nodes.length) opts.unshift(new Option(depth===1?'Entire curriculum':'Entire section',''));
+      field.replaceChildren(...opts);
+      label.hidden=!nodes.length;
+      if (depth===0) chosen=current||nodes[0];
+      else if (current) chosen=current;
+      if (current || depth===0) {next.push(chosen.id);field.value=chosen.id;nodes=chosen.children;}
+      else nodes=[];
+    });
+    selectionPath=next;
+    try {localStorage.setItem(selectionKey,JSON.stringify(next));} catch {}
+    draw();
+  }
+
   async function saveRecording(cache, [path, size, sha], signal) {
     const url = absolute(path);
     const response = await fetch(url, {cache: 'no-store', redirect: 'error', signal});
@@ -242,21 +317,22 @@
   }
 
   async function download() {
-    if (running || !shellReady) return;
+    if (running || !shellReady || !chosen || navigator.onLine === false) return;
+    const selection=chosen;
     const controller = new AbortController();
     running = controller;
     status = 'Checking available storage and saved recordings…';
     draw();
     try {
       await locked(async () => {
-        const entries = await audioIndex(controller.signal);
+        const entries = selection.entries;
         const cache = await caches.open(audioCache);
         const saved = countPaths(await cache.keys());
         const missing = entries.filter(([path]) => !saved.has(path));
-        cachedCount = entries.length - missing.length;
+        savedPaths = saved;
         const bytes = missing.reduce((sum, [, size]) => sum + size, 0);
         if (!missing.length) {
-          status = 'All audio is available offline.';
+          status = selection.label + ' is ready offline.';
           return;
         }
         const estimate = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
@@ -276,7 +352,7 @@
             const i = next++;
             try {
               await saveRecording(cache, missing[i], controller.signal);
-              cachedCount++;
+              savedPaths.add(missing[i][0]);
               const now = performance.now();
               if (now - lastProgress > 250) {
                 lastProgress = now;
@@ -293,7 +369,7 @@
         await Promise.all(Array.from({length: Math.min(missing.length, 4)}, worker));
         if (failure) throw failure;
         status = controller.signal.aborted
-          ? 'Paused. Saved recordings will be kept.' : 'All audio is available offline.';
+          ? 'Paused. Saved recordings will be kept.' : selection.label + ' is ready offline.';
       });
     } catch (error) {
       status = error.name === 'QuotaExceededError' ? 'Browser storage is full. Saved recordings are kept; free space and resume.'
@@ -341,7 +417,21 @@
     const number = element('p', null, 'roshan-offline-count');
     const statusLine = element('p', null, 'roshan-offline-status');
     statusLine.setAttribute('role', 'status');
-    const audio = element('button', 'Download all audio', 'roshan-audio-download');
+    const fields=['Audio collection','Week or section','Chapter or module'].map((name,i)=>{
+      const field=element('select',null,'roshan-audio-scope-'+i), lab=element('label',name);
+      lab.className='roshan-audio-field';
+      lab.append(field);
+      field.addEventListener('change',()=>{
+        selectionPath=selectionPath.slice(0,i);
+        if(field.value) selectionPath.push(field.value);
+        status='';drawChoices();
+      });
+      lab.hidden=true;return field;
+    });
+    const audio = element('button', 'Download selected audio', 'roshan-audio-download');
+    const reload = element('button','Retry audio choices','roshan-audio-retry');
+    reload.type='button';reload.addEventListener('click',loadCatalogue);
+    const allSaved = element('p',null,'roshan-audio-total'), offlineHint=element('p','Reconnect to Wi-Fi to download more audio.');
     const pause = element('button', 'Pause download', 'roshan-audio-pause');
     const remove = element('button', 'Remove downloaded audio', 'roshan-audio-remove');
     for (const button of [installButton, retryShellButton, audio, pause, remove]) button.type = 'button';
@@ -351,11 +441,11 @@
     pause.addEventListener('click', () => running?.abort());
     remove.addEventListener('click', removeAudio);
     const note = element('p', 'Reading and the app work offline after setup. Download the recordings separately for offline listening.');
-    panel.append(installButton, installNote, shell, retryShellButton, note, audio, pause, progress, number, statusLine, remove);
+    panel.append(installButton, installNote, shell, retryShellButton, note, ...fields.map(f=>f.parentElement), number, audio, pause, progress, allSaved, offlineHint, statusLine, reload, remove);
     details.append(summary, panel);
     tools.append(details);
     details.addEventListener('toggle', () => {
-      if (details.open) {if (capable) checkShell(); refreshAudioCount();}
+      if (details.open) {if (capable) checkShell(); refreshAudioCount(); loadCatalogue();}
     });
     details.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && details.open) {
@@ -365,7 +455,9 @@
       }
     });
     controls = {install: installButton, installNote, shell, retryShell: retryShellButton,
-      progress, number, status: statusLine, audio, pause, remove};
+      progress, number, status: statusLine, audio, pause, remove, reload, fields, allSaved, offlineHint};
+    window.addEventListener('online',()=>{draw();if(details.open)loadCatalogue();});
+    window.addEventListener('offline',draw);
     draw();
     refreshAudioCount();
   }

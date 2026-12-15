@@ -37,3 +37,15 @@
     width: auto;
   }
 }
+#roshan-offline .roshan-audio-field {
+  display: grid; gap: .3rem; margin: .65rem 0;
+}
+#roshan-offline .roshan-audio-field select {
+  width: 100%; min-height: 2.75rem; font: inherit;
+  color: inherit; background: var(--surface, Canvas); border: 1px solid var(--line, GrayText);
+  border-radius: .45rem; padding: .35rem .5rem;
+}
+#roshan-audio-total { font-size: .85em; }
+.roshan-experiments, .lab-scoring-details { margin-top: 1rem; }
+.roshan-experiments summary, .lab-scoring-details summary, .reading-storage-note summary { cursor: pointer; }
+.roshan-continue { margin-block: .6rem; }
