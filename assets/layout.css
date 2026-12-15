@@ -32,8 +32,7 @@
 :root[data-layout="mobile"] .study-controls .study-next-slot:empty { display:none }
 :root[data-layout="mobile"] .study-controls .study-primary-row { min-height:0 }
 :root[data-layout="mobile"] .study-controls .study-secondary-row { margin-top:.3rem }
-:root[data-layout="mobile"] :is(.study-shortcut,.study-question .qopt kbd) { display:none }
-:root[data-layout="mobile"] .study-credit-note { margin-top:.35rem }
+:root[data-layout="mobile"] :is(.study-shortcut,.mode-shortcut,.sticky-controls .keys,.study-question .qopt kbd) { display:none }
 @media (max-width:380px) {
   :root[data-layout="mobile"] .study-question .qgrid { grid-template-columns:minmax(0,1fr) }
 }
