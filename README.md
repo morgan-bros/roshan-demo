@@ -58,3 +58,8 @@ from app and audio caches.
 To regenerate the audio picker after changes to the catalogue or recording
 index, run `python tools/build-audio-scopes.py .` and validate the generated
 scope membership against the corresponding published media index.
+### Phone and desktop layouts
+
+Roshan uses one install and one set of study progress and offline audio. On narrower screens, Automatic shows a compact header. Open **Menu** for Home, Lessons, Study, Reading, More, search, curriculum, appearance and offline tools. Set **Layout** to Mobile (compact) or Desktop to override Automatic; Roshan remembers your choice on this browser or install. The compact exercise uses regular page scrolling so long answers and enlarged text stay readable.
+
+When the site is updated, use the same address and home-screen icon. If an already-open app still shows the previous layout, visit the same URL in the browser while online and then reopen the installed app. Do not clear site data or reinstall to update.
