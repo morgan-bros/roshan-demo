@@ -1,46 +1,36 @@
-#roshan-offline { position: relative; min-width: 0; }
-#roshan-offline[hidden], #roshan-offline [hidden] { display: none !important; }
-#roshan-offline > summary {
-  cursor: pointer;
-  padding: .25rem .4rem;
-  border-radius: .35rem;
-  color: inherit;
-  white-space: nowrap;
-  font-size: .85rem;
-}
-#roshan-offline .roshan-offline-panel {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + .5rem);
-  z-index: 30;
-  width: min(22rem, calc(100vw - 2rem));
-  max-height: min(75vh, 36rem);
-  overflow: auto;
-  padding: .9rem;
-  background: var(--surface, Canvas);
-  color: var(--text, CanvasText);
-  border: 1px solid var(--line, GrayText);
-  border-radius: .65rem;
+/* Top-layer dialog, independent of the header and the page scroll position. */
+html:has(#roshan-offline-dialog[open]) { overflow: hidden; }
+#roshan-offline-dialog {
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto; padding: 0;
+  width: min(32rem, calc(100% - 1.25rem));
+  max-height: min(40rem, calc(100vh - 1.25rem));
+  max-height: min(40rem, calc(100dvh - 1.25rem));
+  overflow: hidden;
+  background: var(--surface, Canvas); color: var(--ink, CanvasText);
+  border: 1px solid var(--line, GrayText); border-radius: .85rem;
   box-shadow: 0 .6rem 1.75rem rgb(0 0 0 / .28);
-  font-size: .9rem;
-  text-align: start;
+  font-size: .95rem; text-align: start;
 }
-#roshan-offline p { margin: .65rem 0; }
-#roshan-offline button { margin: .2rem .3rem .2rem 0; }
-#roshan-offline progress { display: block; width: 100%; margin-top: .55rem; }
-@media (max-width: 650px) {
-  #roshan-offline .roshan-offline-panel {
-    position: fixed;
-    left: 1rem;
-    right: 1rem;
-    top: auto;
-    width: auto;
-  }
+#roshan-offline-dialog[open] { display: flex; flex-direction: column; }
+#roshan-offline-dialog::backdrop { background: rgb(0 0 0 / .55); }
+#roshan-offline-dialog [hidden] { display: none !important; }
+#roshan-offline-dialog .roshan-offline-header {
+  display: flex; justify-content: space-between; align-items: center;
+  flex: none; gap: .5rem; padding: .45rem .8rem; border-bottom: 1px solid var(--line);
 }
-#roshan-offline .roshan-audio-field {
+#roshan-offline-dialog .roshan-offline-header h2 { margin: 0; font-size: 1.1rem; }
+#roshan-offline-dialog .roshan-offline-header button { min-height: 44px; }
+#roshan-offline-dialog .roshan-offline-panel {
+  padding: .75rem .8rem; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#roshan-offline-dialog p { margin: .65rem 0; }
+#roshan-offline-dialog .roshan-offline-panel button { margin: .2rem .3rem .2rem 0; min-height: 44px; }
+#roshan-offline-dialog progress { display: block; width: 100%; margin-top: .55rem; }
+#roshan-offline-dialog .roshan-audio-field {
   display: grid; gap: .3rem; margin: .65rem 0;
 }
-#roshan-offline .roshan-audio-field select {
+#roshan-offline-dialog .roshan-audio-field select {
   width: 100%; min-height: 2.75rem; font: inherit;
   color: inherit; background: var(--surface, Canvas); border: 1px solid var(--line, GrayText);
   border-radius: .45rem; padding: .35rem .5rem;

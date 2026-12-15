@@ -34,10 +34,6 @@
 :root[data-layout="mobile"] .study-controls .study-secondary-row { margin-top:.3rem }
 :root[data-layout="mobile"] :is(.study-shortcut,.study-question .qopt kbd) { display:none }
 :root[data-layout="mobile"] .study-credit-note { margin-top:.35rem }
-:root[data-layout="mobile"] #roshan-offline .roshan-offline-panel {
-  position:fixed;inset: auto .55rem .55rem;
-  width:auto;max-height:min(72vh,36rem);overscroll-behavior:contain;
-}
 @media (max-width:380px) {
   :root[data-layout="mobile"] .study-question .qgrid { grid-template-columns:minmax(0,1fr) }
 }

@@ -403,10 +403,23 @@
   function mount() {
     const tools = document.querySelector('.top .tools');
     if (!tools) return;
-    const details = element('details', null, 'roshan-offline');
-    const summary = element('summary', 'Offline');
+    const trigger = element('button', 'Offline', 'roshan-offline');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-controls', 'roshan-offline-dialog');
+    const dialog = element('dialog', null, 'roshan-offline-dialog');
+    dialog.setAttribute('aria-labelledby', 'roshan-offline-title');
+    const header = element('header');
+    header.className = 'roshan-offline-header';
+    const close = element('button', 'Close');
+    close.type = 'button';
+    close.autofocus = true;
+    header.append(element('h2', 'Offline', 'roshan-offline-title'), close);
     const panel = element('div');
     panel.className = 'roshan-offline-panel';
+    panel.tabIndex = 0;
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', 'Offline audio and installation settings');
     const installButton = element('button', 'How to install', 'roshan-install');
     const installNote = element('p');
     installNote.hidden = true;
@@ -442,21 +455,24 @@
     remove.addEventListener('click', removeAudio);
     const note = element('p', 'Reading and the app work offline after setup. Download the recordings separately for offline listening.');
     panel.append(installButton, installNote, shell, retryShellButton, note, ...fields.map(f=>f.parentElement), number, audio, pause, progress, allSaved, offlineHint, statusLine, reload, remove);
-    details.append(summary, panel);
-    tools.append(details);
-    details.addEventListener('toggle', () => {
-      if (details.open) {if (capable) checkShell(); refreshAudioCount(); loadCatalogue();}
+    dialog.append(header, panel);
+    document.body.append(dialog);
+    tools.append(trigger);
+    trigger.addEventListener('click', () => {
+      if (dialog.open) return;
+      dialog.showModal();
+      panel.scrollTop = 0;
+      if (capable) checkShell();
+      refreshAudioCount();
+      loadCatalogue();
     });
-    details.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && details.open) {
-        event.stopPropagation();
-        details.open = false;
-        summary.focus();
-      }
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      if (trigger.getClientRects().length) trigger.focus({preventScroll:true});
     });
     controls = {install: installButton, installNote, shell, retryShell: retryShellButton,
       progress, number, status: statusLine, audio, pause, remove, reload, fields, allSaved, offlineHint};
-    window.addEventListener('online',()=>{draw();if(details.open)loadCatalogue();});
+    window.addEventListener('online',()=>{draw();if(dialog.open)loadCatalogue();});
     window.addEventListener('offline',draw);
     draw();
     refreshAudioCount();
