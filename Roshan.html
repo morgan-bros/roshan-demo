@@ -630,7 +630,7 @@ main:has(.study-question,.study-intro){padding-top:12px;padding-bottom:12px}
 .study-controls button.study-end{background:#a62937;color:#fff;border:1px solid #d35965;min-width:124px;margin-left:auto}
 .study-controls button.study-end:hover{background:#bf3343}
 .study-controls button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.study-credit-note{font-size:.76rem;line-height:1.4;margin:5px 0 0;flex:none}
+.study-help{margin-top:.8rem}.study-help summary{cursor:pointer;padding:.45rem 0}
 #study-audio-status:empty{display:none}
 #study-audio-status{font-size:.84rem;text-align:center;margin:6px 0}
 .study-audio-settings{margin:12px 0}
@@ -4912,7 +4912,13 @@ labHomeCard.order = 30;
   }
   function steps() {
     const dli = App.catalogId === 'chimishe';
+    const layout = document.getElementById('layout-tools') ? '.layout-choice' : '#theme';
+    const menu = document.documentElement.dataset.layout === 'mobile' ? '.layout-menu' : layout;
     return [
+      [menu, 'Find the layout that fits',
+        'On a phone, open Menu for navigation, search, curriculum, and settings. On desktop these controls stay visible. Layout lets you choose Automatic, Mobile (compact), or Desktop. It changes the view, not your saved progress.'],
+      ['#roshan-offline', 'Study offline',
+        'Open Offline (inside Menu on a phone) for installation help, offline status, and audio downloads. Choose all recordings, a course, or a smaller collection like a WLC week or a ChiMiShe chapter. Scroll inside the panel and use Close to return. To get a new build, reopen Roshan from the same address or icon; do not reinstall.'],
       ['#curriculum', 'Choose your curriculum',
         'You are in ' + curriculumName() + '. Switch here between the DLI curriculum terms from ChiMishe and the 19-week WLC curriculum. Each keeps its own lesson organization and study progress.'],
       ['[data-nav="home"]', 'Start from Home',
@@ -4931,7 +4937,7 @@ labHomeCard.order = 30;
       ['[data-nav="study"]', 'Practice all four formats',
         'Choose Persian text → English definition, English definition → Persian, Audio → Persian, or Audio → English definition. Mixed asks every term in all four formats: 5 terms means 20 base questions, and 10 means 40. No typing is required. Listening questions keep the written target hidden until you respond.'],
       ['[data-nav="study"]', 'Feedback, retries, and progress',
-        'Study gives immediate answer feedback. Mistakes and skipped questions return once after the base questions, with a separate retry counter; they do not increase the base total. Introductions and skips add no answer credit. Your batch and pass position are saved. Completing a pass is practice, not permanent mastery.'],
+        'Study gives immediate answer feedback. Mistakes and skipped questions return once after the base questions, with a separate retry counter; they do not increase the base total. Introductions and skips do not count as correct answers. Review scheduling updates once per term after its base questions. Your batch and pass position are saved. For details later, open How Study works on the Study setup screen.'],
       ['[data-nav="study"]', 'Study keyboard shortcuts',
         'Use 1–4 to answer. Space activates an available Continue; it never skips an unanswered question. S skips an unanswered question. B uses an available Back to Study. R (or P) replays an available recording; I opens available Information. Esc first closes a popup, or opens End session confirmation; Esc again cancels it. Hidden answers stay protected.'],
       ['[data-nav="study"]', 'Practice at your pace',
@@ -4957,8 +4963,8 @@ labHomeCard.order = 30;
       ['[data-nav="settings"]', 'Set a goal and back up',
         'More opens Settings and backup, including your daily goal and progress transfer controls for the selected curriculum. Save a backup file exports it; Import a backup previews incoming progress before Import. Export a separate backup for each curriculum. In ChiMishe, More also opens additional source recordings by filename. Replay tour is available here; its completion stays separate from learning progress.'],
       ['#theme', 'Make yourself comfortable',
-        'Use the theme button for your preferred appearance. Help in the header always replays this tour. You can finish or skip now and start studying whenever you are ready.']
-    ].filter(([selector, , , mode]) => mode === 'reading' || document.querySelector(selector))
+        'Choose a theme for your preferred appearance. To replay the tour, use Help in the header (inside Menu on a phone), or More, then Settings and backups. You can finish or skip now and begin studying.']
+    ].filter(([selector, , , mode]) => mode === 'reading' || selector === '#roshan-offline' || document.querySelector(selector))
       .map(([selector, title, text, mode]) => ({ selector, title, text, reading: mode === 'reading' }));
   }
 
@@ -6221,9 +6227,11 @@ labHomeCard.order = 30;
       el('h3', { class: 'setup-h' }, 'Format'), formats, el('h3', { class: 'setup-h' }, 'Terms per batch'), batches,
       el('p', { id: 'study-preview', class: 'study-preview', role: 'status', 'aria-live': 'polite' }, n(keys.length) + ' terms · ' + n(count) + ' base questions in the first batch · ' + n(selected.keys.length) + ' terms in this pass'),
       el('label', { for: 'study-revisit', class: 'study-check' }, revisit, ' Revisit introductions, including previously introduced or known terms'), audioSettings(),
+      el('details', { class: 'study-help' }, el('summary', {}, 'How Study works'),
+      el('p', { class: 'meta' }, 'Introductions and skips do not count as correct answers. Review scheduling updates once per term after its base questions.'),
       el('p', { class: 'meta' }, 'Mixed asks every term in all four formats. A smaller final batch is allowed. Mistakes and skips return once after the base questions, with their own retry counter.'),
       el('p', { class: 'meta' }, 'Button hints show Study shortcuts. Space continues; B returns to Study; Esc asks to end, or closes the current popup; I opens Information; R replays; S skips an unanswered question. Letter shortcuts use the physical Latin key positions with English or Persian layouts. Release the key before using it again. Typing and native control keys keep their usual behavior.'),
-      el('p', { class: 'meta' }, 'Choices come from this curriculum. Shared definitions, spelling, likely homophones and recordings are screened conservatively; unusual synonyms may still need judgment. Fewer than four safe choices are labelled; fewer than two blocks the batch.'),
+      el('p', { class: 'meta' }, 'Choices come from this curriculum. Shared definitions, spelling, likely homophones and recordings are screened conservatively; unusual synonyms may still need judgment. Fewer than four safe choices are labelled; fewer than two blocks the batch.')),
       start, btn('study-back-home', 'Back', () => A.go('#home'))));
     if (notice) root.append(el('section', { class: 'card setup', role: 'alert' }, el('p', {}, notice)));
     confirmation(root);
@@ -6337,8 +6345,7 @@ labHomeCard.order = 30;
     const body = el('div', { class: 'study-exercise-body', role: 'region', 'aria-label': 'Study introduction', tabindex: '0' }, el('p', { class: 'eyebrow' }, 'Introduction ' + n(s.introPos + 1) + ' of ' + n(s.intros.length)),
       el('div', { class: 'study-term-pair' }, el('h1', { class: 'fa', lang: 'fa', dir: 'rtl' }, r.canonical_term), el('p', { class: 'study-definition', lang: 'en', dir: 'ltr' }, r.definition)),
       el('div', { class: 'actions study-media-actions' }, replay(r), note(r)),
-      el('p', { id: 'study-audio-status', class: 'meta', role: 'status', 'aria-live': 'polite' }),
-      el('p', { class: 'meta study-credit-note' }, 'Read and listen. Continue saves an introduction only; it adds no correct answers, daily credit or known mark.'));
+      el('p', { id: 'study-audio-status', class: 'meta', role: 'status', 'aria-live': 'polite' }));
     const card = el('section', { class: 'card setup study-intro' }, body,
       controls(btn('study-intro-continue', 'Continue', () => introduce(false), 'primary study-continue'), btn('study-intro-skip', 'Skip introduction', () => introduce(true)), btn('study-intro-skip-all', 'Skip remaining introductions', () => introduce(true, true), 'sm ghost')));
     A.$('#main').append(card); fitExercise(); scheduleAudio('intro', r);
@@ -6372,7 +6379,6 @@ labHomeCard.order = 30;
     body.append(el('p', { id: 'study-audio-status', class: 'meta', role: 'status', 'aria-live': 'polite' }));
     card.append(controls(feedback ? btn('study-next', retry && pos + 1 === ps.length ? 'See batch results' : !retry && pos + 1 === ps.length ? 'Finish base questions' : 'Continue', advance, 'primary study-continue') : null,
       feedback ? null : btn('study-skip', 'Skip question', () => record(null)), retry ? btn('study-finish-retries', 'Finish retries', finishRetries) : null));
-    card.append(el('p', { class: 'meta study-credit-note' }, 'Introductions and skips give no answer credit. Review scheduling updates once per term after its base questions; retries keep separate scores.'));
     A.$('#main').append(card); fitExercise(feedback);
     if (feedback) scheduleAudio('feedback', r); else if (audio) scheduleAudio('prompt', r);
   }
