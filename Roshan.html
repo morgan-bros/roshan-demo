@@ -429,29 +429,32 @@ body[data-catalog="chimishe"] .map-wk b{overflow-wrap:anywhere}
 @media(max-width:600px){.catalog-bar{align-items:stretch}.catalog-bar>div{width:100%}.catalog-bar select{width:100%;font-size:.86rem}.catalog-bar p{font-size:.75rem}body[data-catalog="chimishe"] .week{grid-template-columns:1fr;gap:5px}.source-recordings select{width:100%}}
 @media print{.catalog-bar{display:none}}
 
-/* Uses the companion's existing theme variables; no external assets or services. */
 .tutorial-help{white-space:nowrap}
-.tutorial-settings{margin-top:16px;padding:20px 24px}
-.tutorial-settings h2{margin:0 0 4px;font-size:1.1rem}
-.tutorial-settings button{margin-top:12px}
-.tutorial-overlay{position:fixed;inset:0;z-index:2000;isolation:isolate;overscroll-behavior:contain;touch-action:none}
-.tutorial-ring{position:fixed;pointer-events:none;border:3px solid var(--accent,#1f6b4e);border-radius:14px;box-shadow:0 0 0 9999px rgba(5,15,10,.65);background:transparent}
-.tutorial-no-target{background:rgba(5,15,10,.65)}
-.tutorial-dialog{position:fixed;z-index:1;box-sizing:border-box;width:420px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--surface,#fff);color:var(--ink,#1d2a25);border:1px solid var(--line-strong,#c9cdc2);border-radius:var(--radius,18px);padding:22px;box-shadow:0 18px 70px rgba(0,0,0,.3);font:16px/1.5 var(--ui,system-ui,sans-serif)}
-.tutorial-counter{margin:0 0 8px;color:var(--accent,#1f6b4e);font-size:.78rem;font-weight:700;letter-spacing:.05em}
-.tutorial-dialog h2{margin:0 0 10px;font-size:1.35rem;line-height:1.25;letter-spacing:-.015em;outline:none}
-.tutorial-body{margin:0;color:var(--ink-2,#4b5a53);font-size:.95rem;overflow-wrap:anywhere}
-.tutorial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}
-.tutorial-actions button{font:600 .9rem/1.3 var(--ui,system-ui,sans-serif);min-height:44px;padding:9px 15px;cursor:pointer;border:1px solid var(--line-strong,#c9cdc2);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#1d2a25)}
-.tutorial-actions button.ghost{margin-right:auto;border-color:transparent;background:transparent;color:var(--ink-2,#4b5a53);padding-left:0;padding-right:5px}
-.tutorial-actions button.primary{background:var(--accent,#1f6b4e);border-color:var(--accent,#1f6b4e);color:var(--accent-ink,#fff)}
-.tutorial-actions button:disabled{opacity:.45;cursor:default}
-.tutorial-actions button:focus-visible{outline:3px solid var(--warn,#b8741f);outline-offset:2px}
-.tutorial-footer{margin:12px 0 0;color:var(--muted,#7b867f);font-size:.75rem}
-@media(max-width:420px){.tutorial-dialog{padding:18px}.tutorial-dialog h2{font-size:1.2rem}.tutorial-body{font-size:.88rem}.tutorial-actions{gap:6px;margin-top:16px}.tutorial-actions button{padding-left:12px;padding-right:12px}.tutorial-footer{font-size:.7rem}}
-@media(forced-colors:active){.tutorial-dialog,.tutorial-ring{border:3px solid CanvasText}.tutorial-overlay{background:Canvas}.tutorial-actions button{border:1px solid ButtonText}}
-@media print{.tutorial-overlay,.tutorial-help,.tutorial-settings{display:none!important}}
-
+.quick-start-entry{font-size:.88rem}
+.quick-start-settings{margin-top:1rem}
+html:has(#quick-start-dialog[open]){overflow:hidden}
+#quick-start-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(32rem,calc(100% - 1rem));max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);padding:0;overflow:hidden;border:1px solid var(--line-strong);border-radius:1rem;background:var(--surface,Canvas);color:var(--ink,CanvasText);box-shadow:0 .6rem 2rem #0006}
+#quick-start-dialog[open]{display:flex;flex-direction:column}
+#quick-start-dialog::backdrop{background:#0009}
+#quick-start-dialog header,#quick-start-dialog footer{flex:none;padding:.65rem .85rem}
+#quick-start-dialog header{border-bottom:1px solid var(--line)}
+#quick-start-dialog footer{border-top:1px solid var(--line);display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.35rem}
+#quick-start-dialog footer .ghost{margin-inline-end:auto}
+#quick-start-dialog button,#quick-start-dialog select{min-height:44px}
+#quick-start-dialog [hidden]{display:none!important}
+#quick-start-title{font-size:clamp(1.13rem,4vw,1.5rem);margin:0}
+.quick-start-count{margin:0 0 .2rem;font-size:.82rem;color:var(--muted)}
+.quick-start-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:.65rem .85rem;overflow-wrap:anywhere}
+.quick-start-body p{margin:0 0 .55rem}
+.quick-start-word{text-align:center;font-size:1.7rem}
+.quick-start-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin-bottom:.5rem}
+.quick-start-options [aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.quick-start-modes{margin:.5rem 0 .1rem;padding-inline-start:1.25rem}
+.quick-start-links{display:flex;gap:.4rem;flex-wrap:wrap}
+.quick-start-layout,.reading-help{margin-top:.55rem}
+.quick-start-layout summary,.reading-help summary{cursor:pointer;padding:.35rem 0}
+.quick-start-layout select{margin-inline-start:.4rem}
+@media print{#quick-start-dialog,.quick-start-entry,.tutorial-help,.quick-start-settings{display:none!important}}
 
 /* Optional information panel: approved circled-i layout. */
 .term-tools{display:flex;gap:3px;align-items:center}
@@ -2254,7 +2257,7 @@ App.views.learn = () => main.append(el('section',{class:'card setup roshan-study
   el('div',{class:'actions'},launch('Learn new words','#study','primary'),launch('Review flashcards','#practice'),launch('Test yourself','#quiz'))));
 App.views.more = () => main.append(el('section',{class:'card setup'},
   el('h1',{},'More'),
-  el('p',{class:'meta',id:'roshan-build-label'},'Roshan · Compact layout update'),
+  el('p',{class:'meta',id:'roshan-build-label'},'Roshan · Quick Start update'),
   el('div',{class:'actions'},launch('Source Index','#sources'),launch('Memory Map','#map'),launch('Settings and backups','#settings')),
   el('details',{class:'roshan-experiments'},el('summary',{},'Experimental'),el('p',{class:'meta'},'Listen, record yourself, and compare by ear.'),launch('Shadowing Lab','#lab'))));
 $('#brand').addEventListener('click', e => { e.preventDefault(); go('#home'); });
@@ -2358,7 +2361,7 @@ function renderHome() {
       el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => startQuick(lastDay) }, isChimishe ? 'Practice this group' : 'Practice this day'), el('button', { onclick: () => go('#lesson/' + encodeURIComponent(lastDay.key)) }, 'Open lesson')));
   } else {
     hero.append(el('div', {}, el('p', { class: 'eyebrow' }, isChimishe ? 'Start with a source group' : 'Latest lesson'), el('h2', {}, weekName(latestDay.week) + ' · ' + dayTitle(latestDay)), el('p', {}, data.scope_note || '')),
-      el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => startQuick(latestDay) }, isChimishe ? 'Practice this group' : 'Practice this day'), el('button', { onclick: () => go('#lesson/' + encodeURIComponent(latestDay.key)) }, 'Open lesson')));
+      el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => go('#study') }, 'Start studying'), el('button', { onclick: () => go('#lesson/' + encodeURIComponent(latestDay.key)) }, 'Open lesson')));
   }
   const resumableModes = typeof App.resumeOptions === 'object'
     ? Object.values(App.resumeOptions).map(get => get()).filter(Boolean) : [];
@@ -4890,330 +4893,136 @@ labHomeCard.order = 30;
   });
 })();
 
-/* Persian Course Companion guided tour. Call App.initTutorial() after App.boot(). */
+/* Quick Start is optional. Its sample never uses the study scheduler or storage. */
 (function () {
   'use strict';
-  const App = window.App;
-  if (!App) throw new Error('The guided tour must load after the course companion.');
-  const KEY = 'pcc:tutorial:catalogs-v1';
-  let initialized = false, offered = false, active = null, frame = 0, pendingPreviewRestore = null;
-  const heldTourKeys = new Set();
-  const make = (tag, className, text) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text) node.textContent = text;
-    return node;
-  };
-  const button = (text, className, action) => {
-    const node = make('button', className, text);
-    node.type = 'button';
-    node.addEventListener('click', action);
-    return node;
-  };
-  function dismissed() {
-    try {
-      const value = JSON.parse(localStorage.getItem(KEY));
-      return value && value.version === 1 && ['skipped', 'completed'].includes(value.status);
-    } catch (_) { return false; }
+  const App = window.App, {el} = App;
+  let initialized = false, step = 0, opener = null, restoreFocus = true;
+  const btn = (text, onclick, props = {}) => el('button', {type:'button',onclick,...props}, text);
+  const title = el('h2', {id:'quick-start-title',tabindex:'-1'});
+  const counter = el('p', {class:'quick-start-count'});
+  const directions = el('div', {class:'quick-start-body'});
+  const skip = btn('Skip', () => dialog.close(), {class:'ghost'});
+  const back = btn('Back', () => show(step - 1));
+  const next = btn('Next', () => step < 2 ? show(step + 1) : dialog.close(), {class:'primary'});
+  const dialog = el('dialog', {id:'quick-start-dialog','aria-labelledby':'quick-start-title'},
+    el('header', {}, counter, title), directions, el('footer', {}, skip, back, next));
+  const sampleStatus = el('p', {id:'quick-start-feedback',class:'meta',role:'status'});
+  let answer = null;
+  const layouts = [['auto','Automatic'],['mobile','Mobile (compact)'],['desktop','Desktop']];
+  let modeNote;
+  function mobile() { return document.documentElement.dataset.layout === 'mobile'; }
+  function updateDirections() {
+    if (!dialog.open || !modeNote) return;
+    modeNote.textContent = step === 0
+      ? mobile() ? 'Open Menu to find Curriculum and Lessons.' : 'Use the Curriculum selector and the Lessons tab.'
+      : mobile() ? 'Reading and Offline are inside Menu.' : 'Use the Reading tab and the Offline button in the toolbar.';
   }
-  function remember(status) {
-    try { localStorage.setItem(KEY, JSON.stringify({ version: 1, status })); }
-    catch (_) { /* The tour still works when browser storage is unavailable. */ }
-  }
-  function curriculumName() {
-    const picker = document.getElementById('curriculum');
-    return App.catalogTitle || (picker && picker.selectedOptions[0] && picker.selectedOptions[0].textContent) ||
-      (App.catalogId === 'chimishe' ? 'DLI curriculum terms from ChiMishe' : '19-week WLC curriculum');
-  }
-  function steps() {
-    const dli = App.catalogId === 'chimishe';
-    const layout = document.getElementById('layout-tools') ? '.layout-choice' : '#theme';
-    const menu = document.documentElement.dataset.layout === 'mobile' ? '.layout-menu' : layout;
-    return [
-      [menu, 'Find the layout that fits',
-        'On a phone, open Menu for navigation, search, curriculum, and settings. On desktop these controls stay visible. Layout lets you choose Automatic, Mobile (compact), or Desktop. It changes the view, not your saved progress.'],
-      ['#roshan-offline', 'Study offline',
-        'Open Offline (inside Menu on a phone) for installation help, offline status, and audio downloads. Choose all recordings, a course, or a smaller collection like a WLC week or a ChiMiShe chapter. Scroll inside the panel and use Close to return. To get a new build, reopen Roshan from the same address or icon; do not reinstall.'],
-      ['#curriculum', 'Choose your curriculum',
-        'You are in ' + curriculumName() + '. Switch here between the DLI curriculum terms from ChiMishe and the 19-week WLC curriculum. Each keeps its own lesson organization and study progress.'],
-      ['[data-nav="home"]', 'Start from Home',
-        'Home brings together your due reviews, daily goal, progress, and curriculum overview. Open a lesson or review words when you are ready. This tour never answers questions or changes learning progress. From Home or idle Quiz setup it can briefly preview the reading controls, then return you here.'],
-      ['[data-nav="lesson"]', dli ? 'Browse source groups' : 'Browse and listen',
-        dli ? 'Source groups follow the original ChiMishe groups and their order. Read the meanings and use a speaker button to hear an available recording. Choose another group from the source group selector. Study this lesson opens guided Study for the group.' :
-          'Lessons keep the WLC weeks and days. Read meanings, hear available recordings, or choose Study this lesson. Source index finds selected lessons by title or lesson number; a source page offers Study source vocabulary. Linked lesson sources for this day starts collapsed: expand it to see its links. Passage matches and historical extraction links stay separately labelled.'],
-      ['[data-nav="lesson"]', 'Open Information',
-        'Where notes are available, use the Information button beside a term for usage or word-family insight. It can also appear during Study introductions and answer feedback, and after revealing a Practice card. Information stays hidden before a Study answer; Quiz does not provide it.'],
-      ['#search', 'Search this curriculum',
-        'Search Persian terms or English meanings within ' + curriculumName() + '. Results can come from any lesson in this curriculum. Clear the search field to return to the lesson list; switch the curriculum to search the other catalog.'],
-      ['[data-nav="study"]', 'Meet the words in Study',
-        'Study introduces unfamiliar terms before multiple-choice questions. Each introduction pairs Persian with the full English definition and an available recording. Information appears when notes are available. Continue records the introduction only: it adds no correct answer, daily credit, or known mark. Previously introduced terms can be skipped automatically; choose Revisit introductions to see them again.'],
-      ['[data-nav="study"]', 'Choose a manageable batch',
-        'Under Terms per batch, choose 5, 10, 15, 20, or All; the starting default is 5. The preview shows the term and base-question counts before you start. A final batch can be smaller. Resume batch returns to unfinished work; Continue next batch moves through the saved pass instead of repeating its first terms.'],
-      ['[data-nav="study"]', 'Practice all four formats',
-        'Choose Persian text → English definition, English definition → Persian, Audio → Persian, or Audio → English definition. Mixed asks every term in all four formats: 5 terms means 20 base questions, and 10 means 40. No typing is required. Listening questions keep the written target hidden until you respond.'],
-      ['[data-nav="study"]', 'Feedback, retries, and progress',
-        'Study gives immediate answer feedback. Mistakes and skipped questions return once after the base questions, with a separate retry counter; they do not increase the base total. Introductions and skips do not count as correct answers. Review scheduling updates once per term after its base questions. Your batch and pass position are saved. For details later, open How Study works on the Study setup screen.'],
-      ['[data-nav="study"]', 'Study keyboard shortcuts',
-        'Use 1–4 to answer. Space activates an available Continue; it never skips an unanswered question. S skips an unanswered question. B uses an available Back to Study. R (or P) replays an available recording; I opens available Information. Esc first closes a popup, or opens End session confirmation; Esc again cancels it. Hidden answers stay protected.'],
-      ['[data-nav="study"]', 'Practice at your pace',
-        'Choose a scope and Persian, English, listening, or mixed flashcards. Space or Enter reveals; then 1 or Left marks Again, and 2 or Right marks Got it. R (or P) replays an enabled recording, S uses Skip, and I opens Information after reveal. Esc asks to end; Esc again cancels. Your answers schedule future reviews.'],
-      ['[data-nav="study"]', 'Check your recall',
-        'Under Study, choose Test yourself to check recall without introductions or Information. For vocabulary quizzes, choose a scope, direction, and length; use 1–4 to answer. Space or Enter activates an available Next or See results after an answer. R (or P) uses only an available recording. Esc asks to end and pauses automatic advancement; Esc again cancels. Review missed terms afterward.'],
-      ['#reading-level-nav', 'Browse Speed reading by level',
-        'Open Reading. The level sidebar starts at level 2 and offers 2, 2+, 3, 3+, and 4. Choose a level to see its compact passage list; the passage text stays hidden until timed reading begins. These levels are estimated practice bands, not certified ILR ratings.', 'reading'],
-      ['#reading-passage-list', 'Choose one passage or several',
-        'Use the passage checkboxes to build a session. You can select one or several passages across different levels; changing levels keeps your checks. Select all in this level and Clear this level affect only the level you are viewing. A checked box selects the next session; the separate green check and Completed label record an earlier completion.', 'reading'],
-      ['#reading-seconds', 'Set reading time for each level',
-        'The Reading time control offers this level’s estimated default, 30 seconds shorter, or 30 seconds longer. Each level keeps its own setting, so changing one level’s time leaves the others as you set them. The chosen allowance applies separately to every selected passage at that level.', 'reading'],
-      ['#reading-selection-summary', 'Check the whole session',
-        'The session summary and queue include your selected passages across all levels. They run by level—2, 2+, 3, 3+, then 4—and by passage number within each level. Review the total and each level’s reading allowance before starting. This tour only shows the setup; it does not select passages or start a timer.', 'reading'],
-      ['#reading-start', 'One timer for each passage',
-        'Start begins the first passage’s reading timer. When reading ends, answer its three questions without a timer. Next passage submits those answers and starts a fresh timer for the next passage; it does not reuse time left from the previous one. Submit session ends the final passage. Answers, full Persian and English text, and focused evidence review stay hidden until the session ends.', 'reading'],
-      ['[data-nav="study"]', 'Keys follow the available controls',
-        'Shortcut hints appear on buttons. Release each key before using it again. Letter shortcuts use the physical Latin key positions with English or Persian keyboard layouts. Typing fields and normal keyboard navigation keep their usual behavior. In Practice, B works only when the completed session shows Back to lesson or Back to source group. Study, Practice, and Quiz answers count toward your daily goal.'],
-      ['[data-nav="settings"]', 'Try the speaking tools',
-        'Find Shadowing Lab under More → Experimental. It lets you listen and shadow an available recording. Record asks for microphone access only when you choose it. The optional Say it check in Practice uses your browser’s online speech service. The tour starts neither tool.'],
-      ['[data-nav="settings"]', 'See your progress',
-        'Map shows words across the selected curriculum and their learning status. Hover or tap a dot for details, or click to open its lesson. With the map focused, arrow keys move between words and Enter opens a lesson.'],
-      ['[data-nav="settings"]', 'Set a goal and back up',
-        'More opens Settings and backup, including your daily goal and progress transfer controls for the selected curriculum. Save a backup file exports it; Import a backup previews incoming progress before Import. Export a separate backup for each curriculum. In ChiMishe, More also opens additional source recordings by filename. Replay tour is available here; its completion stays separate from learning progress.'],
-      ['#theme', 'Make yourself comfortable',
-        'Choose a theme for your preferred appearance. To replay the tour, use Help in the header (inside Menu on a phone), or More, then Settings and backups. You can finish or skip now and begin studying.']
-    ].filter(([selector, , , mode]) => mode === 'reading' || selector === '#roshan-offline' || document.querySelector(selector))
-      .map(([selector, title, text, mode]) => ({ selector, title, text, reading: mode === 'reading' }));
-  }
-
-  function readingIsActive() {
-    try {
-      const state = App.speedReading?.state;
-      return !!state && (!!state.activeSession || !!state.active);
+  function updateSample() {
+    for (const button of directions.querySelectorAll('[data-sample-answer]')) {
+      const selected = answer === button.dataset.sampleAnswer;
+      button.setAttribute('aria-pressed', String(selected));
+      button.classList.toggle('good', selected && answer === 'Book');
     }
-    catch (_) { return true; } // If the session cannot be inspected, do not navigate or cover it.
+    sampleStatus.textContent = answer === null ? 'Sample only. This won’t affect your progress.'
+      : answer === 'Book' ? 'Correct. کتاب means “book.” This was only a sample.' : 'Not quite. Try another answer. This is only a sample.';
   }
-  function safeReadingPreviewRoute() {
-    if (readingIsActive() || App.speedReading?.tutorialCanPreviewSetup === false || document.querySelector('dialog[open]')) return false;
-    const route = typeof App.parseRoute === 'function' ? App.parseRoute() : null;
-    return !!route && (route.view === 'home' || route.view === 'quiz' && (!route.arg || route.arg === 'reading'));
+  function leaveFor(hash) {
+    restoreFocus = false;
+    dialog.close();
+    App.go(hash);
   }
-  function stepTarget(step) {
-    return document.querySelector(step.selector) || (step.reading ? document.querySelector('[data-nav="study"]') : null);
-  }
-  function syncTutorialRoute() {
-    if (pendingPreviewRestore && location.hash === pendingPreviewRestore.hash) {
-      const restore = pendingPreviewRestore; pendingPreviewRestore = null;
-      requestAnimationFrame(() => {
-        if (!active && location.hash === restore.hash) {
-          window.scrollTo(restore.scroll[0], restore.scroll[1]);
-          document.getElementById('tutorial-help')?.focus({ preventScroll: true });
-        }
-      });
-    }
-    if (!active) return;
-    if (readingIsActive()) {
-      close('skipped', false);
-      App.toast?.('The tour closed so your active reading session stays available. Replay Help after the session ends.');
-      return;
-    }
-    if (active.items[active.index].reading) requestAnimationFrame(() => {
-      if (active && active.items[active.index].reading) show(active.index, false);
-    });
-  }
-
-  function ensureHelp() {
-    let help = document.getElementById('tutorial-help');
-    if (!help) {
-      help = button('Help', 'sm tutorial-help', open);
-      help.id = 'tutorial-help';
-      const tools = document.querySelector('.top .tools') || document.querySelector('.top-inner') || document.querySelector('header') || document.body;
-      tools.append(help);
-    } else if (!help.dataset.tutorialBound) help.addEventListener('click', open);
-    help.dataset.tutorialBound = 'true';
-    help.setAttribute('aria-label', 'Help: replay the guided tour');
-    help.setAttribute('aria-haspopup', 'dialog');
-    help.title = 'Replay the guided tour';
-    return help;
-  }
-  function settingsHelp(route) {
-    if (!route || route.view !== 'settings') return;
-    const main = document.getElementById('main');
-    if (!main || main.querySelector('#tutorial-settings')) return;
-    const box = make('section', 'card tutorial-settings');
-    box.id = 'tutorial-settings';
-    box.append(make('h2', '', 'Guided tour'), make('p', 'meta', 'Take a quick look at the curriculum selector and study tools. Your learning data stays as it is.'),
-      button('Replay tour', 'soft', open));
-    main.append(box);
-  }
-  function viewport() {
-    const v = window.visualViewport;
-    return { left: v ? v.offsetLeft : 0, top: v ? v.offsetTop : 0,
-      width: v ? v.width : window.innerWidth, height: v ? v.height : window.innerHeight };
-  }
-  const clamp = (n, min, max) => Math.max(min, Math.min(n, Math.max(min, max)));
-  function position() {
-    if (!active) return;
-    const { dialog, ring, items, index } = active;
-    const target = stepTarget(items[index]);
-    const v = viewport(), pad = 12, gap = 16;
-    dialog.style.width = Math.max(0, Math.min(420, v.width - pad * 2)) + 'px';
-    dialog.style.maxHeight = Math.max(0, v.height - pad * 2) + 'px';
-    const height = dialog.getBoundingClientRect().height;
-    const width = dialog.getBoundingClientRect().width;
-    const r = target && target.getBoundingClientRect();
-    const visible = r && r.width > 0 && r.height > 0 && r.bottom > v.top && r.top < v.top + v.height && r.right > v.left && r.left < v.left + v.width;
-    let x = v.left + (v.width - width) / 2, y = v.top + (v.height - height) / 2;
-    if (visible) {
-      x = clamp(r.left + r.width / 2 - width / 2, v.left + pad, v.left + v.width - width - pad);
-      if (r.bottom + gap + height <= v.top + v.height - pad) y = r.bottom + gap;
-      else if (r.top - gap - height >= v.top + pad) y = r.top - gap - height;
-      else y = v.top + v.height - height - pad;
-      const left = Math.max(v.left + 4, r.left - 5), top = Math.max(v.top + 4, r.top - 5);
-      const right = Math.min(v.left + v.width - 4, r.right + 5), bottom = Math.min(v.top + v.height - 4, r.bottom + 5);
-      ring.style.left = left + 'px'; ring.style.top = top + 'px';
-      ring.style.width = Math.max(0, right - left) + 'px'; ring.style.height = Math.max(0, bottom - top) + 'px';
-      ring.hidden = false;
-    } else ring.hidden = true;
-    dialog.style.left = x + 'px';
-    dialog.style.top = clamp(y, v.top + pad, v.top + v.height - height - pad) + 'px';
-    active.root.classList.toggle('tutorial-no-target', !visible);
-  }
-  function schedulePosition() {
-    if (!active || frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; position(); });
-  }
-  function show(index, focusTitle = true) {
-    if (!active || !Number.isInteger(index) || index < 0 || index >= active.items.length) return;
-    active.index = index;
-    const step = active.items[index];
-    if (step.reading && active.canPreviewReading && !active.previewUsed && safeReadingPreviewRoute() &&
-        location.hash !== '#quiz/reading' && typeof App.go === 'function') {
-      active.previewUsed = true;
-      App.go('#quiz/reading');
-    }
-    active.counter.textContent = 'Quick tour · ' + (index + 1) + ' of ' + active.items.length;
-    active.title.textContent = step.title;
-    active.body.textContent = step.text + (step.reading && !document.querySelector('#reading-level-nav') ?
-      ' Your current work stays on this page. Open Quiz → Speed reading when you are ready to use these controls.' : '');
-    active.dialog.scrollTop = 0;
-    active.back.disabled = index === 0;
-    active.next.textContent = index === active.items.length - 1 ? 'Finish' : 'Next';
-    const target = stepTarget(step);
-    if (target) {
-      // Nav can scroll horizontally on a phone. Restore that scroll when closing.
-      for (let p = target.parentElement; p && p !== document.body; p = p.parentElement) {
-        if ((p.scrollWidth > p.clientWidth || p.scrollHeight > p.clientHeight) && !active.scrolls.has(p)) active.scrolls.set(p, [p.scrollLeft, p.scrollTop]);
+  function show(index) {
+    step = Math.max(0, Math.min(2,index));
+    counter.textContent = 'Quick Start · ' + (step + 1) + ' of 3';
+    title.textContent = ['Pick a lesson', 'Try one card', 'Find Reading and Offline'][step];
+    directions.replaceChildren(); modeNote = null;
+    back.hidden = step === 0;
+    next.textContent = step === 2 ? 'Done' : 'Next';
+    skip.textContent = step === 2 ? 'Close' : 'Skip';
+    skip.hidden = step === 2;
+    if (step === 0) {
+      modeNote = el('p', {});
+      directions.append(modeNote, el('p', {}, 'Choose the 19-week WLC course or ChiMiShe, then pick a lesson or source group. Each curriculum keeps its own progress.'));
+    } else if (step === 1) {
+      const sample = el('div', {class:'quick-start-options', role:'group','aria-label':'Sample answer options'});
+      for (const value of ['Book','Road','Water','Window']) sample.append(
+        btn(value, () => { answer = value; updateSample(); },
+          {dataset:{sampleAnswer:value},'aria-pressed':'false'}));
+      directions.append(el('p', {}, 'What does this word mean?'),
+        el('p', {class:'fa quick-start-word',lang:'fa',dir:'rtl'}, 'کتاب'),sample,sampleStatus,
+        el('ul', {class:'quick-start-modes'},
+          el('li', {}, el('strong', {}, 'Study: '), 'Meet new words, then answer questions.'),
+          el('li', {}, el('strong', {}, 'Practice: '), 'Review flashcards at your pace.'),
+          el('li', {}, el('strong', {}, 'Quiz: '), 'Test your recall without introductions.')));
+      updateSample();
+    } else {
+      modeNote = el('p', {});
+      const saved = App.resumeOptions?.study?.();
+      const layoutSelect = el('select', {id:'quick-start-layout','aria-label':'Layout'});
+      for (const [value,label] of layouts) layoutSelect.append(el('option',{value},label));
+      const preference = document.querySelector('.layout-choice select');
+      if (preference) {
+        layoutSelect.value = preference.value;
+        layoutSelect.addEventListener('change', () => {
+          preference.value = layoutSelect.value;
+          preference.dispatchEvent(new Event('change',{bubbles:true}));
+          updateDirections();
+        });
       }
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      directions.append(modeNote,
+        el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection.'),
+        el('div',{class:'actions quick-start-links'},
+          btn(saved ? 'Resume Study' : 'Start studying', () => leaveFor(saved?.hash || '#study'),{class:'primary'}),
+          btn('Open Reading', () => leaveFor('#quiz/reading'))),
+        preference ? el('details', {class:'quick-start-layout'},el('summary',{},'Change layout'),
+          el('label',{for:'quick-start-layout'},'Layout'),layoutSelect) : null);
     }
-    position();
-    if (focusTitle) active.title.focus({ preventScroll: true });
+    updateDirections();
+    directions.scrollTop = 0;
+    title.focus({preventScroll:true});
   }
-  function close(status, restorePreview = true) {
-    if (!active) return;
-    const old = active; active = null;
-    if (frame) { cancelAnimationFrame(frame); frame = 0; }
-    document.removeEventListener('focusin', onFocus, true);
-    window.removeEventListener('resize', schedulePosition);
-    window.removeEventListener('scroll', schedulePosition, true);
-    if (window.visualViewport) {
-      window.visualViewport.removeEventListener('resize', schedulePosition);
-      window.visualViewport.removeEventListener('scroll', schedulePosition);
-    }
-    old.root.remove();
-    for (const [node, inert] of old.inert) node.inert = inert;
-    document.body.style.overflow = old.overflow;
-    document.body.style.paddingRight = old.padding;
-    for (const [node, pos] of old.scrolls) { node.scrollLeft = pos[0]; node.scrollTop = pos[1]; }
-    const returnHash = restorePreview && old.previewUsed && location.hash === '#quiz/reading' && !readingIsActive() ? old.originalHash : null;
-    if (returnHash && returnHash !== location.hash && typeof App.go === 'function') {
-      pendingPreviewRestore = { hash: returnHash, scroll: old.windowScroll };
-      App.go(returnHash);
-    } else window.scrollTo(old.windowScroll[0], old.windowScroll[1]);
-    remember(status);
-    const focus = old.focus && old.focus.isConnected && !old.focus.closest('[inert]') ? old.focus : document.getElementById('tutorial-help');
-    if (focus) focus.focus({ preventScroll: true });
-  }
-  function onFocus(event) {
-    if (active && !active.dialog.contains(event.target)) active.title.focus({ preventScroll: true });
-  }
-  function onKey(event) {
-    const key = event.code || event.key;
-    // A held Enter must not reopen Help or activate the restored page on close.
-    if (!active) {
-      if (heldTourKeys.has(key)) { event.preventDefault(); event.stopImmediatePropagation(); }
+  function open(event) {
+    if (dialog.open || document.querySelector('dialog[open]')) return;
+    const reading = App.speedReading?.state;
+    if (reading?.activeSession || reading?.active) {
+      App.toast('Finish or end your reading session before opening Quick Start.');
       return;
     }
-    // Capture before application shortcuts can reveal/answer cards, end sessions,
-    // play audio, or ask for microphone permission behind the dialog.
-    event.stopImmediatePropagation();
-    if (event.repeat || heldTourKeys.has(key)) { event.preventDefault(); return; }
-    heldTourKeys.add(key);
-    if (event.key === 'Escape') { event.preventDefault(); close('skipped'); return; }
-    if (event.key !== 'Tab') return;
-    const controls = [...active.dialog.querySelectorAll('button:not(:disabled),[tabindex="0"]')].filter(node => !node.hidden);
-    const index = controls.indexOf(document.activeElement);
-    if (event.shiftKey && index <= 0) { event.preventDefault(); controls[controls.length - 1].focus(); }
-    else if (!event.shiftKey && (index < 0 || index === controls.length - 1)) { event.preventDefault(); controls[0].focus(); }
-  }
-  function open() {
-    if (active) return;
-    if (readingIsActive()) {
-      App.toast?.('Finish or end your active reading session before replaying the tour. Its timer and answers are unchanged.');
-      return;
-    }
-    const items = steps();
-    if (!items.length) return;
-    if (typeof App.stopAudio === 'function') App.stopAudio();
-    offered = true;
-    const root = make('div', 'tutorial-overlay'); root.id = 'tutorial-overlay';
-    const ring = make('div', 'tutorial-ring'); ring.setAttribute('aria-hidden', 'true');
-    const dialog = make('section', 'tutorial-dialog');
-    dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-labelledby', 'tutorial-title'); dialog.setAttribute('aria-describedby', 'tutorial-body');
-    const counter = make('p', 'tutorial-counter');
-    const title = make('h2', ''); title.id = 'tutorial-title'; title.tabIndex = -1;
-    const body = make('p', 'tutorial-body'); body.id = 'tutorial-body';
-    const actions = make('div', 'tutorial-actions');
-    const skip = button('Skip tour', 'ghost', () => { if (active?.root === root) close('skipped'); });
-    const back = button('Back', '', () => { if (active?.root === root) show(active.index - 1); });
-    const next = button('Next', 'primary', () => { if (active?.root === root) active.index === items.length - 1 ? close('completed') : show(active.index + 1); });
-    actions.append(skip, back, next);
-    dialog.append(counter, title, body, actions, make('p', 'tutorial-footer', 'Esc to skip · Replay anytime from Help'));
-    root.append(ring, dialog);
-    const inert = new Map([...document.body.children].map(node => [node, node.inert]));
-    active = { root, ring, dialog, counter, title, body, back, next, items, index: 0, inert, scrolls: new Map(),
-      focus: document.activeElement, overflow: document.body.style.overflow, padding: document.body.style.paddingRight,
-      windowScroll: [window.scrollX, window.scrollY], originalHash: location.hash || '#home',
-      canPreviewReading: safeReadingPreviewRoute(), previewUsed: false };
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    if (scrollbar > 0) document.body.style.paddingRight = (parseFloat(getComputedStyle(document.body).paddingRight) + scrollbar) + 'px';
-    document.body.style.overflow = 'hidden';
-    for (const node of inert.keys()) node.inert = true;
-    document.body.append(root);
-    document.addEventListener('focusin', onFocus, true);
-    window.addEventListener('resize', schedulePosition);
-    window.addEventListener('scroll', schedulePosition, true);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', schedulePosition);
-      window.visualViewport.addEventListener('scroll', schedulePosition);
-    }
+    opener = event?.currentTarget || document.activeElement;
+    restoreFocus = true;
+    answer = null;
+    dialog.showModal();
     show(0);
   }
-  function init() {
-    ensureHelp();
-    if (initialized) return;
-    initialized = true;
-    document.addEventListener('keydown', onKey, true);
-    document.addEventListener('keyup', event => heldTourKeys.delete(event.code || event.key), true);
-    window.addEventListener('blur', () => heldTourKeys.clear());
-    document.addEventListener('visibilitychange', () => heldTourKeys.clear());
-    if (Array.isArray(App.onRender)) App.onRender.push(route => { settingsHelp(route); syncTutorialRoute(); });
-    window.addEventListener('storage', () => { if (active) requestAnimationFrame(syncTutorialRoute); });
-    if (typeof App.parseRoute === 'function') settingsHelp(App.parseRoute());
-    requestAnimationFrame(() => { if (!offered && !dismissed()) open(); });
+  function addLinks(route) {
+    const main = document.getElementById('main');
+    if (route.view === 'home') {
+      const hero = main.querySelector('.hero');
+      if (hero && !hero.querySelector('#quick-start-home')) {
+        hero.append(btn('Quick Start', open, {id:'quick-start-home',class:'quick-start-entry','aria-haspopup':'dialog'}));
+      }
+    } else if (route.view === 'settings' && !main.querySelector('#quick-start-settings')) {
+      main.append(el('section',{id:'quick-start-settings',class:'card quick-start-settings'},
+        el('h2',{},'Quick Start'), el('p',{class:'meta'},'Three optional steps. Nothing you do in the sample changes your saved progress.'),
+        btn('Open Quick Start',open,{'aria-haspopup':'dialog'})));
+    }
   }
   App.openTutorial = open;
-  App.initTutorial = init;
-  Object.defineProperty(App, 'tutorialActive', { get: () => !!active });
+  App.initTutorial = () => {
+    if (initialized) return;
+    initialized = true;
+    document.body.append(dialog);
+    const tools = document.querySelector('.top .tools');
+    tools.append(btn('Help',open,{id:'tutorial-help',class:'sm tutorial-help','aria-label':'Help: open Quick Start','aria-haspopup':'dialog'}));
+    App.onRender.push(addLinks);
+    addLinks(App.parseRoute());
+    dialog.addEventListener('close', () => {
+      if (restoreFocus && opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+    });
+    new MutationObserver(updateDirections).observe(document.documentElement,{attributes:true,attributeFilter:['data-layout']});
+  };
+  Object.defineProperty(App,'tutorialActive',{get:()=>dialog.open});
 })();
 
 /* Optional reviewed notes. This module never edits catalogues or study state. */
@@ -7079,7 +6888,10 @@ if (App.initTutorial) App.initTutorial();
     }else queue.append(el('p',{class:'meta',id:'reading-selection-empty'},'Choose at least one passage to start. You can select passages from several levels.'));
     queue.append(el('p',{class:'meta'},'After each passage, Next passage submits its answers and starts the next timer. Scores, answers and translated evidence appear together only after the session ends.'),
       el('button',{id:'reading-start',type:'button',class:'primary',disabled:disabled||!selection.passageIds.length,onclick:()=>startSelection(generation)},selection.passageIds.length===1?'Start reading':'Start session'));
-    box.append(queue);main.append(box);
+    box.append(queue, el('details',{class:'reading-help'},el('summary',{},'How Reading works'),
+      el('p',{},'Select one or more passages across levels. Each gets its own timer. You can finish reading early, and the questions are untimed. The time setting applies only to the level you are viewing.'),
+      el('p',{},'A checked box selects a passage for the next session; Completed means you submitted it before. After the final passage, review your answers and the evidence in Persian and English.')));
+    main.append(box);
     const sessionAttemptIds=new Set(state.sessions.flatMap(s=>s.results.map(a=>a.id)));
     if(state.sessions.length){
       const history=el('section',{class:'card reading-history'},el('h2',{},'Recent sessions'),el('p',{class:'meta'},'Up to 20 sessions are kept here. Completion marks stay after older history is removed.'));
