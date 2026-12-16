@@ -1,7 +1,7 @@
 /* Shared, scoped constants for the published Roshan browser edition. */
 (() => {
   'use strict';
-  const shellVersion = 'december-2026-unified-persian-1';
+  const shellVersion = 'december-2026-persian-font-picker-1';
   // An app-only deploy bumps shellVersion, not packVersion.
   const packVersion = 'november-2026-original-recordings-1';
   const audioCount = 14371;
@@ -15,7 +15,8 @@
     'assets/pwa-shared.js', 'assets/pwa.js', 'assets/pwa.css',
     'assets/roshan.css', 'assets/custom-theme.css', 'assets/roshan.ico', 'assets/roshan-180.png',
     'assets/roshan-192.png', 'assets/roshan-512.png', 'assets/roshan.js',
-    'assets/custom-palette.js', 'assets/custom-theme.js', 'assets/layout.css', 'assets/layout.js', 'fonts/Vazirmatn.woff2', 'fonts/NotoNaskhArabic.ttf',
+    'assets/custom-palette.js', 'assets/custom-theme.js', 'assets/layout.css', 'assets/layout.js', 'fonts/Vazirmatn.woff2', 'fonts/NotoNaskhArabic.ttf', 'assets/persian-fonts.js',
+    'fonts/amiri.woff2', 'fonts/notosansarabic.woff2', 'fonts/notonastaliqurdu.woff2', 'fonts/scheherazadenew.woff2', 'fonts/markazitext.woff2', 'fonts/gulzar.woff2',
   ]);
   const names = (root) => {
     const prefix = 'roshan-pwa:' + encodeURIComponent(root.pathname) + ':';

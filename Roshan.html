@@ -20,7 +20,9 @@
   --good:#2a8a5a;--good-soft:#dff3e7;--bad:#c2533f;--bad-soft:#f8e3df;
   --shadow:0 1px 2px rgba(20,30,25,.06),0 10px 30px rgba(20,30,25,.06);
   --radius:18px;--radius-sm:12px;
-  --fa:"Roshan Naskh",var(--latin-ui);
+  --fa:var(--persian-face),var(--latin-ui);
+  --persian-face:"Roshan Naskh";
+  --persian-wordmark-face:"Roshan Nastaliq","Roshan Naskh",var(--latin-ui);
   --latin-ui:"Vazirmatn",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ui:var(--fa);
 }
@@ -1271,7 +1273,23 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
   font-style:normal;font-weight:400 700;font-display:swap;
   unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF;
 }
+@font-face{font-family:"Roshan Amiri";src:url("fonts/amiri.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+@font-face{font-family:"Roshan Noto Sans";src:url("fonts/notosansarabic.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+@font-face{font-family:"Roshan Nastaliq";src:url("fonts/notonastaliqurdu.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+@font-face{font-family:"Roshan Scheherazade";src:url("fonts/scheherazadenew.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+@font-face{font-family:"Roshan Markazi";src:url("fonts/markazitext.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+@font-face{font-family:"Roshan Gulzar";src:url("fonts/gulzar.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
+[data-persian-font="vazirmatn"]{--persian-face:"Vazirmatn"}
+[data-persian-font="amiri"]{--persian-face:"Roshan Amiri","Roshan Naskh"}
+[data-persian-font="notosansarabic"]{--persian-face:"Roshan Noto Sans","Roshan Naskh"}
+[data-persian-font="notonastaliqurdu"]{--persian-face:"Roshan Nastaliq","Roshan Naskh"}
+[data-persian-font="scheherazadenew"]{--persian-face:"Roshan Scheherazade","Roshan Naskh"}
+[data-persian-font="markazitext"]{--persian-face:"Roshan Markazi","Roshan Naskh"}
+[data-persian-font="gulzar"]{--persian-face:"Roshan Gulzar","Roshan Naskh"}
 [lang|="fa"]{font-family:var(--fa)}
+.st-persian-font select{max-width:100%}
+.st-persian-sample{font-size:clamp(1.18rem,4vw,1.5rem);line-height:2.2;margin:8px 0 0;overflow-wrap:anywhere}
+:root:is([data-persian-font="notonastaliqurdu"],[data-persian-font="gulzar"]) .fa{line-height:1.95}
 /* Keep the comfortable spacing specific to long-form reading. */
 .reading-passage[lang|="fa"] {
   font-size:clamp(1.25rem,2.5vw,1.45rem);
@@ -1282,6 +1300,7 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
 }
 </style>
 <link rel="stylesheet" href="assets/layout.css">
+<script src="assets/persian-fonts.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -4600,6 +4619,24 @@ labHomeCard.order = 30;
   App.views.settings = function renderSettings() {
     const main = App.$('#main');
     main.append(el('div', { class: 'view-title' }, el('div', {}, el('p', { class: 'eyebrow' }, 'More'), el('h1', {}, 'Settings and backup'), el('p', { class: 'meta', id: 'release-version' }, 'Version: ', el('time', { datetime: releasedAt }, releaseVersionText)), el('p', { class: 'meta' }, 'Your progress lives in this browser. Back it up before clearing site data or switching computers.'))));
+
+    if (window.RoshanPersianFonts) {
+      const fonts = window.RoshanPersianFonts;
+      const picker = el('select', { id: 'st-persian-font', 'aria-describedby': 'st-font-help' });
+      for (const group of fonts.groups) {
+        const optgroup = el('optgroup', { label: group.label });
+        for (const [id, label] of group.options) optgroup.append(new Option(label, id));
+        picker.append(optgroup);
+      }
+      picker.value = fonts.current();
+      picker.addEventListener('change', () => fonts.choose(picker.value));
+      const block = section('Persian font',
+        el('div', { class: 'st-row' }, el('label', { for: picker.id }, 'Typeface'), picker),
+        el('p', { class: 'meta', id: 'st-font-help' }, 'Changes Persian text across Roshan. All choices work offline once Roshan is ready. Try a Nastaliq font to practice reading calligraphic text.'),
+        el('p', { class: 'st-persian-sample', lang: 'fa', dir: 'rtl' }, '\u067e\u06cc\u0634\u0020\u0627\u0632\u0020\u0628\u0627\u0631\u0627\u0646\u060c\u0020\u0646\u0631\u06af\u0633\u0020\u062c\u0639\u0628\u0647\u200c\u0647\u0627\u06cc\u0020\u0633\u06cc\u0628\u0020\u0631\u0627\u0020\u0628\u0647\u0020\u067e\u0627\u0631\u06a9\u06cc\u0646\u06af\u0020\u0628\u0631\u062f\u002e'));
+      block.classList.add('st-persian-font');
+      main.append(block);
+    }
 
     /* daily goal */
     const input = el('input', { type: 'number', id: 'st-goal', min: MIN_GOAL, max: MAX_GOAL, step: 1, value: getGoal(), inputmode: 'numeric' });
