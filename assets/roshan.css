@@ -93,3 +93,50 @@
 :root:not([data-theme="roshan"]) .wallpaper-controls{display:none}
 @media(max-width:1040px){.wallpaper-controls{margin-left:16px;margin-right:16px}}
 @media print{#roshan-wallpaper,.roshan-welcome,.wallpaper-controls{display:none!important}}
+
+/* Dawn artwork. All themes share the drawing; only Roshan animates it. */
+:root[data-theme="roshan"][data-colors-customized="true"]{
+  --dawn-solar-white:color-mix(in srgb,var(--rs-wallglow1,#fff9dc) 55%,white);
+  --dawn-solar-lit:color-mix(in srgb,var(--rs-wallsun,#ffc977) 55%,#fff6d8);
+  --dawn-solar-dark:color-mix(in srgb,var(--rs-wallsun,#ffc977) 72%,#a34a20);
+  --dawn-ambient-near:color-mix(in srgb,var(--rs-wallsun,#eab774) 18%,transparent);
+  --dawn-ambient-far:color-mix(in srgb,var(--rs-wallglow2,#bf896a) 8%,transparent);
+}
+:root[data-theme="roshan"]{--dawn-end:#051633}
+/* Roshan keeps its approved warm default; the other themes use their own accents. */
+:root:is([data-theme="light"],[data-theme="dark"]){
+  --dawn-solar-white:color-mix(in srgb,var(--accent) 34%,white);
+  --dawn-solar-lit:color-mix(in srgb,var(--accent) 56%,#e7fff1);
+  --dawn-solar-dark:color-mix(in srgb,var(--accent) 78%,#34534c);
+  --dawn-ambient-near:color-mix(in srgb,var(--accent) 19%,transparent);
+  --dawn-ambient-far:color-mix(in srgb,var(--accent) 6%,transparent);
+}
+:root[data-theme="light"]{
+  --dawn-ambient-near:color-mix(in srgb,var(--accent) 12%,transparent);
+}
+#roshan-wallpaper :is(.ray-horizon,.wallpaper-sun,.sky-clouds,.sky-stars),
+.roshan-art :is(.review-inset-old-ticks,.inset-old){display:none}
+:root:is([data-theme="roshan"],[data-theme="light"],[data-theme="dark"]) #roshan-wallpaper{
+  background:
+    radial-gradient(ellipse at 80% 63%,var(--dawn-ambient-near,#a7754935) 0%,var(--dawn-ambient-far,#61485520) 28%,transparent 58%),
+    radial-gradient(ellipse at 76% 25%,var(--rs-wall-glow,#12326a) 0,transparent 60%),
+    linear-gradient(155deg,var(--bg,#061636),var(--rs-wall-mid,#08224e) 65%,var(--rs-wall-end,var(--dawn-end,var(--bg))));
+}
+:root[data-theme="light"] #roshan-wallpaper .refined-clouds{opacity:.64;filter:saturate(.50)}
+:root[data-theme="light"] #roshan-wallpaper .review-shafts{opacity:.61}
+:root[data-theme="light"] #roshan-wallpaper .review-starfield{opacity:.56;filter:brightness(.58) saturate(.55)}
+:root[data-theme="dark"] #roshan-wallpaper .refined-clouds{opacity:.73}
+:root[data-theme="dark"] #roshan-wallpaper .review-shafts{opacity:.79}
+#roshan-wallpaper :is(.review-penumbra,.review-core){transform-origin:0px 0px;pointer-events:none}
+:root[data-theme="roshan"][data-wallpaper="live"] #roshan-wallpaper .review-penumbra{animation:roshan-dawn-breathe 12s ease-in-out -3s infinite alternate}
+:root[data-theme="roshan"][data-wallpaper="live"] #roshan-wallpaper .review-core{animation:roshan-dawn-shift 10s ease-in-out -2.5s infinite alternate}
+#roshan-wallpaper .review-twinkle{opacity:var(--st-lo)}
+:root[data-theme="roshan"][data-wallpaper="live"] #roshan-wallpaper .review-twinkle{animation:roshan-dawn-scintillation var(--st-time) linear var(--st-offset) infinite}
+@keyframes roshan-dawn-breathe{0%{opacity:.80;transform:rotate(-3.1deg)}100%{opacity:1;transform:rotate(3.1deg)}}
+@keyframes roshan-dawn-shift{0%{opacity:.73;transform:rotate(-4.6deg)}100%{opacity:1;transform:rotate(4.6deg)}}
+@keyframes roshan-dawn-scintillation{
+  0%,73%,82%,100%{opacity:var(--st-lo)}
+  75%{opacity:calc(var(--st-lo) * .73)}
+  77%{opacity:var(--st-hi)}
+  79%{opacity:calc(var(--st-lo) * .86)}
+}
