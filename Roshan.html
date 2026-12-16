@@ -20,8 +20,9 @@
   --good:#2a8a5a;--good-soft:#dff3e7;--bad:#c2533f;--bad-soft:#f8e3df;
   --shadow:0 1px 2px rgba(20,30,25,.06),0 10px 30px rgba(20,30,25,.06);
   --radius:18px;--radius-sm:12px;
-  --fa:"Vazirmatn","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;
-  --ui:"Vazirmatn",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fa:"Roshan Naskh",var(--latin-ui);
+  --latin-ui:"Vazirmatn",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ui:var(--fa);
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#121715;--surface:#1b2320;--surface-2:#222c28;--line:#2c3733;--line-strong:#3e4b45;
@@ -1262,28 +1263,16 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
 }
 
 </style>
-<style id="persian-font-style">/* Persian glyphs use a locally installed Times New Roman face. Latin glyphs keep
-   their original UI fonts; the bundled Vazirmatn remains the offline fallback.
-   No proprietary font is copied, downloaded or redistributed. */
-@font-face{font-family:"Roshan Persian Times";src:local("Times New Roman"),local("TimesNewRomanPSMT");font-style:normal;font-weight:100 599;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
-@font-face{font-family:"Roshan Persian Times";src:local("Times New Roman Bold"),local("TimesNewRomanPS-BoldMT");font-style:normal;font-weight:600 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF}
-:root{--fa:"Roshan Persian Times","Vazirmatn","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;--ui:"Roshan Persian Times","Vazirmatn",system-ui,-apple-system,"Segoe UI",sans-serif}
-[lang|="fa"]{font-family:var(--fa)}
-</style>
-<style id="reading-typeface">
-/* Use device-installed Times for Persian when available; otherwise use an offline Naskh face. */
+<style id="persian-font-style">
+/* One bundled Persian face across devices and offline. Limit it to Arabic-script glyphs
+   so Latin UI text and English definitions keep their existing typography. */
 @font-face {
   font-family:"Roshan Naskh";src:url("fonts/NotoNaskhArabic.ttf") format("truetype");
   font-style:normal;font-weight:400 700;font-display:swap;
   unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF;
 }
-:root {
-  --reading-fa:"Roshan Persian Times","Roshan Naskh","Vazirmatn","Segoe UI",Tahoma,serif;
-}
-:is(.reading-passage[lang|="fa"],.reading-passage-title-fa,.reading-evidence[lang|="fa"]) {
-  --fa:var(--reading-fa);
-  font-family:var(--reading-fa);
-}
+[lang|="fa"]{font-family:var(--fa)}
+/* Keep the comfortable spacing specific to long-form reading. */
 .reading-passage[lang|="fa"] {
   font-size:clamp(1.25rem,2.5vw,1.45rem);
   line-height:2.05;
