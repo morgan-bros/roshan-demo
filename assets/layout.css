@@ -17,8 +17,8 @@
 :root[data-layout="mobile"] .top .search-wrap input { min-height:44px }
 :root[data-layout="mobile"] .top .tools { justify-content:flex-start;justify-self:stretch;flex-wrap:wrap;gap:.45rem }
 :root[data-layout="mobile"] .top .tools :is(button,select,summary) { min-height:44px }
-:root[data-layout="mobile"][data-layout-menu="closed"]:not(:has(#tutorial-overlay)) .top-inner { grid-template-areas:"brand menu" }
-:root[data-layout="mobile"][data-layout-menu="closed"]:not(:has(#tutorial-overlay)) :is(.top .nav,.top .search-wrap,.top .tools,.catalog-bar,.wallpaper-controls) { display:none }
+:root[data-layout="mobile"][data-layout-menu="closed"] .top-inner { grid-template-areas:"brand menu" }
+:root[data-layout="mobile"][data-layout-menu="closed"] :is(.top .nav,.top .search-wrap,.top .tools,.catalog-bar,.wallpaper-controls) { display:none }
 :root[data-layout="mobile"] main { width:100%;padding-inline:clamp(.55rem,2vw,1.1rem);min-width:0 }
 :root[data-layout="mobile"] :is(main .card,main .pane,main .actions,main .qgrid) { min-width:0 }
 :root[data-layout="mobile"] :is(main .qtext,main .qprompt,main .view-title,main .meta) { overflow-wrap:anywhere }
