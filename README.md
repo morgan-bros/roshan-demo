@@ -64,10 +64,16 @@ Roshan uses one install and one set of study progress and offline audio. On narr
 
 When the site is updated, use the same address and home-screen icon. If an already-open app still shows the previous layout, visit the same URL in the browser while online and then reopen the installed app. Do not clear site data or reinstall to update.
 
-### Persian reading typography
+### Persian typography
 
-Speed Reading uses the device's installed Times New Roman for Persian where
-available. Its offline fallback is unmodified
-[Noto Naskh Arabic v2.021](https://github.com/notofonts/arabic/releases/tag/NotoNaskhArabic-v2.021)
-under the [SIL Open Font License](fonts/NotoNaskhArabic-OFL.txt). No Microsoft font
-files are distributed. Other screens retain their existing typography.
+In **More > Settings and backup > Persian font**, choose a traditional, modern,
+or calligraphic typeface. The picker previews the font immediately and the choice
+applies to Persian across the app, including Speed Reading. It is a browser-local
+display preference, separate from study backups and audio downloads. Noto Naskh
+Arabic is the default. The Persian wordmark on Home always uses Noto Nastaliq.
+English keeps its original typeface.
+
+All choices are bundled for offline use. No Microsoft font is distributed.
+Six additional Arabic-script WOFF2 files come from Google Fonts and are shipped
+with their corresponding SIL Open Font License notices in the [fonts](fonts)
+folder. Together those six files add 627,996 bytes to the app shell.
