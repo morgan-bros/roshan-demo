@@ -10,12 +10,13 @@
     { label: 'Modern', options: [['vazirmatn', 'Vazirmatn'], ['notosansarabic', 'Noto Sans Arabic']] },
     { label: 'Calligraphic practice', options: [['notonastaliqurdu', 'Noto Nastaliq'], ['gulzar', 'Gulzar']] }
   ];
-  const ids = new Set(groups.flatMap(group => group.options.map(([id]) => id)));
+  const labels = new Map(groups.flatMap(group => group.options));
+  const label = () => labels.get(root.dataset.persianFont).replace(' (default)', '');
   const root = document.documentElement;
   function apply(id) {
-    root.dataset.persianFont = ids.has(id) ? id : 'naskh';
-    const select = document.getElementById('st-persian-font');
-    if (select) select.value = root.dataset.persianFont;
+    root.dataset.persianFont = labels.has(id) ? id : 'naskh';
+    for (const select of document.querySelectorAll('[data-persian-font-picker]')) select.value = root.dataset.persianFont;
+    for (const text of document.querySelectorAll('[data-persian-font-name]')) text.textContent = label();
   }
   function restore() {
     try { apply(localStorage.getItem(key)); }
@@ -26,11 +27,23 @@
     if (event.key === key || event.key === null) restore();
   });
   window.RoshanPersianFonts = {
-    groups,
-    current: () => root.dataset.persianFont,
-    choose(id) {
-      apply(id);
-      try { localStorage.setItem(key, root.dataset.persianFont); } catch {}
+    label,
+    createPicker(id) {
+      const select = document.createElement('select');
+      select.id = id;
+      select.dataset.persianFontPicker = '';
+      for (const group of groups) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group.label;
+        for (const [value, name] of group.options) optgroup.append(new Option(name, value));
+        select.append(optgroup);
+      }
+      select.value = root.dataset.persianFont;
+      select.addEventListener('change', () => {
+        apply(select.value);
+        try { localStorage.setItem(key, root.dataset.persianFont); } catch {}
+      });
+      return select;
     }
   };
 })();

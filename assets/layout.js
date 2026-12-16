@@ -39,7 +39,7 @@
   select.addEventListener('change', () => {
     pref = select.value;
     try { localStorage.setItem(key, pref); } catch {}
-    open = pref !== 'desktop';
+    open = open && pref !== 'desktop';
     refresh(); reflow();
   });
   mq.addEventListener('change', () => { open = false; refresh(); });
@@ -55,4 +55,5 @@
   search.closest('.search-wrap').id = 'layout-search';
   button.setAttribute('aria-controls', 'nav layout-search layout-tools layout-curriculum');
   refresh();
+  window.dispatchEvent(new Event('roshan-layout-ready'));
 })();

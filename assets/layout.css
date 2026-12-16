@@ -41,3 +41,14 @@
 @media (min-width:540px) and (max-height:560px) {
   :root[data-layout="mobile"] main .quiz-card .qgrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+/* Appearance controls have one visible home, with a shortcut before timed Reading. */
+.top :is(.roshan-theme-label,#theme,.layout-choice) { display:none }
+.st-display-row { display:grid;grid-template-columns:minmax(7.5rem,auto) minmax(0,1fr);align-items:center;gap:.55rem .9rem;max-width:490px;margin-block:.5rem }
+.st-display-row label,.reading-font-shortcut summary { font-weight:650 }
+.st-display-row select { min-width:0;max-width:100%;min-height:44px }
+.reading-font-shortcut { margin:.15rem 0 .75rem;padding:.16rem .8rem }
+.reading-font-shortcut summary { cursor:pointer;min-height:44px;padding:.68rem 0 }
+.reading-font-shortcut[open] { padding-bottom:.7rem }
+.reading-font-shortcut .st-persian-sample { margin-bottom:.35rem }
+@media(max-width:360px) { .st-display-row { grid-template-columns:minmax(0,1fr);gap:.2rem } }

@@ -2262,7 +2262,7 @@ function parseRoute() {
 }
 const mobilePrimary = [
   ['home','Home','#home'], ['lesson','Lessons',null], ['study','Study','#learn'],
-  ['reading','Reading','#quiz/reading'], ['settings','More','#more'],
+  ['reading','Reading','#quiz/reading'], ['more','More','#more'], ['settings','Settings','#settings'],
 ];
 function buildNav() {
   const nav = $('#nav'); nav.replaceChildren();
@@ -2274,7 +2274,7 @@ function setNav(view) {
   const route=parseRoute();
   const active=view==='quiz' && route.arg==='reading' ? 'reading'
     : ['practice','quiz','learn','study'].includes(view) ? 'study'
-    : ['more','sources','source-audio','settings','map','lab'].includes(view) ? 'settings' : view;
+    : ['more','sources','source-audio','map','lab'].includes(view) ? 'more' : view;
   for (const b of document.querySelectorAll('[data-nav]')) {
     if (b.dataset.nav===active) b.setAttribute('aria-current','page');
     else b.removeAttribute('aria-current');
@@ -2287,8 +2287,8 @@ App.views.learn = () => main.append(el('section',{class:'card setup roshan-study
   el('div',{class:'actions'},launch('Learn new words','#study','primary'),launch('Review flashcards','#practice'),launch('Test yourself','#quiz'))));
 App.views.more = () => main.append(el('section',{class:'card setup'},
   el('h1',{},'More'),
-  el('p',{class:'meta',id:'roshan-build-label'},'Roshan · Reading typography update'),
-  el('div',{class:'actions'},launch('Source Index','#sources'),launch('Memory Map','#map'),launch('Settings and backups','#settings')),
+  el('p',{class:'meta',id:'roshan-build-label'},'Roshan · Appearance settings update'),
+  el('div',{class:'actions'},launch('Source Index','#sources'),launch('Memory Map','#map')),
   el('details',{class:'roshan-experiments'},el('summary',{},'Experimental'),el('p',{class:'meta'},'Listen, record yourself, and compare by ear.'),launch('Shadowing Lab','#lab'))));
 $('#brand').addEventListener('click', e => { e.preventDefault(); go('#home'); });
 document.querySelector('a.skip[href="#main"]')?.addEventListener('click', event => {
@@ -4618,24 +4618,36 @@ labHomeCard.order = 30;
 
   App.views.settings = function renderSettings() {
     const main = App.$('#main');
-    main.append(el('div', { class: 'view-title' }, el('div', {}, el('p', { class: 'eyebrow' }, 'More'), el('h1', {}, 'Settings and backup'), el('p', { class: 'meta', id: 'release-version' }, 'Version: ', el('time', { datetime: releasedAt }, releaseVersionText)), el('p', { class: 'meta' }, 'Your progress lives in this browser. Back it up before clearing site data or switching computers.'))));
+    main.append(el('div', { class: 'view-title' }, el('div', {}, el('h1', {}, 'Settings'), el('p', { class: 'meta', id: 'release-version' }, 'Version: ', el('time', { datetime: releasedAt }, releaseVersionText)), el('p', { class: 'meta' }, 'Your progress lives in this browser. Back it up before clearing site data or switching computers.'))));
 
+    const row = (label, control) => el('div', { class: 'st-display-row' }, el('label', { for: control.id }, label), control);
+    const mirror = (source, id) => {
+      const select = source.cloneNode(true);
+      select.id = id;
+      select.removeAttribute('aria-label');
+      select.value = source.value;
+      select.addEventListener('change', () => {
+        source.value = select.value;
+        source.dispatchEvent(new Event('change', { bubbles: true }));
+        select.value = source.value;
+      });
+      return select;
+    };
+    const appearance = section('Appearance',
+      row('Color theme', mirror(document.getElementById('theme'), 'st-color-theme')));
+    const layout = document.querySelector('.layout-choice select');
+    if (layout) appearance.append(row('Display mode', mirror(layout, 'st-display-mode')));
+    else window.addEventListener('roshan-layout-ready', () => {
+      if (location.hash === '#settings') App.render();
+    }, { once: true });
+    appearance.classList.add('st-appearance');
+    main.append(appearance);
     if (window.RoshanPersianFonts) {
-      const fonts = window.RoshanPersianFonts;
-      const picker = el('select', { id: 'st-persian-font', 'aria-describedby': 'st-font-help' });
-      for (const group of fonts.groups) {
-        const optgroup = el('optgroup', { label: group.label });
-        for (const [id, label] of group.options) optgroup.append(new Option(label, id));
-        picker.append(optgroup);
-      }
-      picker.value = fonts.current();
-      picker.addEventListener('change', () => fonts.choose(picker.value));
-      const block = section('Persian font',
-        el('div', { class: 'st-row' }, el('label', { for: picker.id }, 'Typeface'), picker),
-        el('p', { class: 'meta', id: 'st-font-help' }, 'Changes Persian text across Roshan. All choices work offline once Roshan is ready. Try a Nastaliq font to practice reading calligraphic text.'),
+      const picker = window.RoshanPersianFonts.createPicker('st-persian-font');
+      picker.setAttribute('aria-describedby', 'st-font-help');
+      appearance.append(row('Persian font', picker),
+        el('p', { class: 'meta', id: 'st-font-help' }, 'Changes Persian text across Roshan. All eight fonts work offline.'),
         el('p', { class: 'st-persian-sample', lang: 'fa', dir: 'rtl' }, '\u067e\u06cc\u0634\u0020\u0627\u0632\u0020\u0628\u0627\u0631\u0627\u0646\u060c\u0020\u0646\u0631\u06af\u0633\u0020\u062c\u0639\u0628\u0647\u200c\u0647\u0627\u06cc\u0020\u0633\u06cc\u0628\u0020\u0631\u0627\u0020\u0628\u0647\u0020\u067e\u0627\u0631\u06a9\u06cc\u0646\u06af\u0020\u0628\u0631\u062f\u002e'));
-      block.classList.add('st-persian-font');
-      main.append(block);
     }
 
     /* daily goal */
@@ -4666,11 +4678,11 @@ labHomeCard.order = 30;
     /* about */
     const gen = App.data.generated_at ? new Date(App.data.generated_at) : null;
     const genText = gen && !isNaN(gen) ? gen.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'unknown';
-    const row = (k, v) => [el('dt', {}, k), el('dd', {}, v)];
+    const aboutRow = (k, v) => [el('dt', {}, k), el('dd', {}, v)];
     main.append(section('About',
       el('dl', { class: 'st-about' },
-        row('App', 'Roshan'), row('Course', App.data.course || 'course'), row('Data generated', genText),
-        row('Terms', App.n(App.all.length)), row(App.isChimishe ? 'Study days' : 'Days practiced', App.n(studiedDays(getDaily()))), row('Recordings', App.n(App.all.filter(App.hasAudio).length))),
+        aboutRow('App', 'Roshan'), aboutRow('Course', App.data.course || 'course'), aboutRow('Data generated', genText),
+        aboutRow('Terms', App.n(App.all.length)), aboutRow(App.isChimishe ? 'Study days' : 'Days practiced', App.n(studiedDays(getDaily()))), aboutRow('Recordings', App.n(App.all.filter(App.hasAudio).length))),
       el('p', { class: 'meta' }, 'Progress and Lab recordings stay on this computer. The optional Say it check uses your browser’s online speech service.')));
   };
   App.nav.push({ id: 'settings', label: 'More' });
@@ -5019,7 +5031,7 @@ labHomeCard.order = 30;
         });
       }
       directions.append(modeNote,
-        el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection. In More, choose Persian font to try a different script style.'),
+        el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection. Change Color, Display mode, and Persian font in Settings. Reading setup also has a Font shortcut.'),
         el('div',{class:'actions quick-start-links'},
           btn(saved ? 'Resume Study' : 'Start studying', () => leaveFor(saved?.hash || '#study'),{class:'primary'}),
           btn('Open Reading', () => leaveFor('#quiz/reading'))),
@@ -6881,6 +6893,14 @@ if (App.initTutorial) App.initTutorial();
   }
   function setup(main,generation) {
     main.append(header('Read. Recall. Reflect.','Choose one passage or build a session across levels. Read each passage, then answer its three questions from memory.'));
+    if (window.RoshanPersianFonts) {
+      const fonts = window.RoshanPersianFonts, picker = fonts.createPicker('reading-font-picker');
+      main.append(el('details', {class:'card reading-font-shortcut'},
+        el('summary', {}, 'Font: ', el('span', {'data-persian-font-name':''}, fonts.label())),
+        el('div', {class:'st-display-row'}, el('label', {for:picker.id}, 'Persian font'), picker),
+        el('p', {class:'st-persian-sample',lang:'fa',dir:'rtl'}, '\u067e\u06cc\u0634 \u0627\u0632 \u0628\u0627\u0631\u0627\u0646\u060c \u0646\u0631\u06af\u0633 \u062c\u0639\u0628\u0647\u200c\u0647\u0627\u06cc \u0633\u06cc\u0628 \u0631\u0627 \u0628\u0631\u062f.'),
+        el('p', {class:'meta'}, 'This applies across Roshan. Font selection is available before the timer starts.')));
+    }
     const selection=state.selection,level=selection.level,list=passages.filter(p=>p.level===level),disabled=invalidSaved||!!storageError||dirty;
     const sidebar=el('aside',{class:'reading-level-sidebar','aria-label':'Practice levels'});
     sidebar.append(el('h2',{class:'reading-picker-label'},'Practice level'));

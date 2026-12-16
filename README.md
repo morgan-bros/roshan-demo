@@ -39,8 +39,7 @@ new shell is ready. Vocabulary progress and Reading state are independent
 from app and audio caches.
 
 - **Study** links to guided terms, self-rated flashcards and vocabulary quizzes.
-  **Reading** opens timed reading. **More** holds reference pages, backups
-  and the experimental Shadowing Lab. Lab comparisons are not pronunciation grades.
+  **Reading** opens timed reading. **More** holds reference pages and the experimental Shadowing Lab. **Settings** holds appearance and backups. Lab comparisons are not pronunciation grades.
 - **Offline** offers all recordings, the full WLC or ChiMiShe curriculum,
   or an individual WLC week / ChiMiShe chapter, section or semester. The picker
   uses published source memberships rather than inferring groups from filenames.
@@ -60,13 +59,13 @@ index, run `python tools/build-audio-scopes.py .` and validate the generated
 scope membership against the corresponding published media index.
 ### Phone and desktop layouts
 
-Roshan uses one install and one set of study progress and offline audio. On narrower screens, Automatic shows a compact header. Open **Menu** for Home, Lessons, Study, Reading, More, search, curriculum, appearance and offline tools. Set **Layout** to Mobile (compact) or Desktop to override Automatic; Roshan remembers your choice on this browser or install. The compact exercise uses regular page scrolling so long answers and enlarged text stay readable.
+Roshan uses one install and one set of study progress and offline audio. On narrower screens, Automatic shows a compact header. Open **Menu** for Home, Lessons, Study, Reading, More, Settings, search, curriculum and offline tools. In Settings, set **Display mode** to Mobile (compact) or Desktop to override Automatic; Roshan remembers your choice on this browser or install. The compact exercise uses regular page scrolling so long answers and enlarged text stay readable.
 
 When the site is updated, use the same address and home-screen icon. If an already-open app still shows the previous layout, visit the same URL in the browser while online and then reopen the installed app. Do not clear site data or reinstall to update.
 
 ### Persian typography
 
-In **More > Settings and backup > Persian font**, choose a traditional, modern,
+In **Settings > Persian font** or directly on Reading setup, choose a traditional, modern,
 or calligraphic typeface. The picker previews the font immediately and the choice
 applies to Persian across the app, including Speed Reading. It is a browser-local
 display preference, separate from study backups and audio downloads. Noto Naskh
