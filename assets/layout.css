@@ -46,7 +46,14 @@
 .top :is(.roshan-theme-label,#theme,.layout-choice) { display:none }
 .st-display-row { display:grid;grid-template-columns:minmax(7.5rem,auto) minmax(0,1fr);align-items:center;gap:.55rem .9rem;max-width:490px;margin-block:.5rem }
 .st-display-row label,.reading-font-shortcut summary { font-weight:650 }
-.st-display-row select { min-width:0;max-width:100%;min-height:44px }
+/* The page theme, not the OS theme, controls native form surfaces and menus. */
+:root[data-theme="light"] { color-scheme:light }
+:root:is([data-theme="dark"],[data-theme="roshan"]) { color-scheme:dark }
+.st-display-row select {
+  min-width:0;max-width:100%;min-height:44px;padding:.4rem .55rem;
+  color:var(--ink);background-color:var(--surface-2);
+  border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+}
 .reading-font-shortcut { margin:.15rem 0 .75rem;padding:.16rem .8rem }
 .reading-font-shortcut summary { cursor:pointer;min-height:44px;padding:.68rem 0 }
 .reading-font-shortcut[open] { padding-bottom:.7rem }
