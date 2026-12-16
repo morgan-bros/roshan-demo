@@ -5019,7 +5019,7 @@ labHomeCard.order = 30;
         });
       }
       directions.append(modeNote,
-        el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection.'),
+        el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection. In More, choose Persian font to try a different script style.'),
         el('div',{class:'actions quick-start-links'},
           btn(saved ? 'Resume Study' : 'Start studying', () => leaveFor(saved?.hash || '#study'),{class:'primary'}),
           btn('Open Reading', () => leaveFor('#quiz/reading'))),
@@ -6938,7 +6938,8 @@ if (App.initTutorial) App.initTutorial();
       el('button',{id:'reading-start',type:'button',class:'primary',disabled:disabled||!selection.passageIds.length,onclick:()=>startSelection(generation)},selection.passageIds.length===1?'Start reading':'Start session'));
     box.append(queue, el('details',{class:'reading-help'},el('summary',{},'How Reading works'),
       el('p',{},'Select one or more passages across levels. Each gets its own timer. You can finish reading early, and the questions are untimed. The time setting applies only to the level you are viewing.'),
-      el('p',{},'A checked box selects a passage for the next session; Completed means you submitted it before. After the final passage, review your answers and the evidence in Persian and English.')));
+      el('p',{},'A checked box selects a passage for the next session; Completed means you submitted it before. After the final passage, review your answers and the evidence in Persian and English.'),
+      el('p',{},el('a',{href:'#settings'},'Choose a Persian font'),' in Settings. Try Nastaliq or Gulzar to practice reading calligraphic text.')));
     main.append(box);
     const sessionAttemptIds=new Set(state.sessions.flatMap(s=>s.results.map(a=>a.id)));
     if(state.sessions.length){
