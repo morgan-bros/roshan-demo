@@ -1,5 +1,11 @@
 # Roshan change log
 
+## December 16, 2026 · Browser wallpaper update
+
+- The Roshan theme has softer moving sunlight, distinct cloud banks, and an occasional star twinkle.
+- Existing color settings also tint the new lighting. Light and Dark use the same updated artwork without motion; wallpaper pause and reduced-motion preferences still work.
+- This updates the app shell only. Study progress and saved recordings are retained.
+
 ## 2026.12.15 · December 15, 2026
 
 - Installed Roshan can open offline. Download recordings by week, chapter, semester,
