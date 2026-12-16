@@ -63,3 +63,11 @@ scope membership against the corresponding published media index.
 Roshan uses one install and one set of study progress and offline audio. On narrower screens, Automatic shows a compact header. Open **Menu** for Home, Lessons, Study, Reading, More, search, curriculum, appearance and offline tools. Set **Layout** to Mobile (compact) or Desktop to override Automatic; Roshan remembers your choice on this browser or install. The compact exercise uses regular page scrolling so long answers and enlarged text stay readable.
 
 When the site is updated, use the same address and home-screen icon. If an already-open app still shows the previous layout, visit the same URL in the browser while online and then reopen the installed app. Do not clear site data or reinstall to update.
+
+### Persian reading typography
+
+Speed Reading uses the device's installed Times New Roman for Persian where
+available. Its offline fallback is unmodified
+[Noto Naskh Arabic v2.021](https://github.com/notofonts/arabic/releases/tag/NotoNaskhArabic-v2.021)
+under the [SIL Open Font License](fonts/NotoNaskhArabic-OFL.txt). No Microsoft font
+files are distributed. Other screens retain their existing typography.
