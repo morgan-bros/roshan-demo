@@ -8,8 +8,8 @@
   const capable = Boolean(navigator.serviceWorker && window.caches && window.crypto?.subtle);
   const absolute = (path) => new URL(path, root).href;
   const wholeMB = (bytes) => bytes < 1e6 ? Math.ceil(bytes/1000) + ' KB' : (bytes/1e6).toFixed(bytes<10e6?1:0) + ' MB';
-  const isStandalone = () => matchMedia('(display-mode: standalone)').matches
-    || navigator.standalone === true;
+  const standaloneMode = matchMedia('(display-mode: standalone)');
+  const isStandalone = () => standaloneMode.matches || navigator.standalone === true;
 
   let promptEvent = null;
   let registration = null;
@@ -28,51 +28,76 @@
   let status = '';
   let lastProgress = 0;
 
-  // Loaded synchronously in <head>, before the browser can signal install eligibility.
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-    promptEvent = event;
-    draw();
-  });
-  window.addEventListener('appinstalled', () => {
-    promptEvent = null;
-    if (controls) controls.installNote.textContent = 'Roshan was installed.';
-    draw();
-  });
-
-  function installInstructions() {
-    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    return appleMobile
-      ? 'In Safari, tap Share, then Add to Home Screen.'
-      : 'Use your browser menu to install Roshan or add it to your home screen. If there is no install option, you can keep using this site.';
+  // The browser can consume the prompt or signal acceptance before the Android install completes.
+  // Only a standalone launch proves this window is running as the app.
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installInstructions = appleMobile
+    ? 'Open in Safari, tap Share, then Add to Home Screen. If shown, leave Open as Web App enabled.'
+    : 'In Chrome, open ⋮ and choose Install app or Add to Home screen if available. On desktop, also check for an install icon in the address bar.';
+  let installMessage = '';
+  let installAttempt = 0;
+  const paintInstall = () => {
+    if (!controls) return;
+    const {install: button, installNote: note} = controls;
+    const standalone = isStandalone();
+    button.hidden = standalone;
+    button.textContent = promptEvent ? 'Install Roshan' : 'How to install';
+    note.textContent = standalone ? 'Running as the Roshan app.' : installMessage;
+    note.hidden = !note.textContent;
+  };
+  function installAccepted() {
+    installMessage = 'Install requested. Check for Roshan on your home screen or in your apps. If it isn’t there, you can try again. ' + installInstructions;
+    paintInstall();
   }
-
   async function install() {
-    controls.installNote.hidden = false;
-    if (!promptEvent) {
-      controls.installNote.textContent = installInstructions();
+    if (isStandalone()) return;
+    const event = promptEvent;
+    if (!event) {
+      installMessage = installInstructions;
+      paintInstall();
       return;
     }
-    const event = promptEvent;
     promptEvent = null;
+    const attempt = ++installAttempt;
+    installMessage = installInstructions;
+    // Keep the help available even if the browser never reports a choice.
+    paintInstall();
     try {
-      await event.prompt();
-      const choice = await event.userChoice;
-      controls.installNote.textContent = choice.outcome === 'accepted'
-        ? 'Roshan installation accepted.' : installInstructions();
+      const result = await event.prompt();
+      const choice = result?.outcome ? result : await event.userChoice;
+      if (attempt !== installAttempt) return;
+      if (choice?.outcome === 'accepted') installAccepted();
+      else {
+        installMessage = 'Install not confirmed. ' + installInstructions;
+        paintInstall();
+      }
     } catch {
-      controls.installNote.textContent = installInstructions();
+      if (attempt !== installAttempt) return;
+      installMessage = 'Install prompt unavailable. ' + installInstructions;
+      paintInstall();
     }
-    draw();
   }
+  window.addEventListener('beforeinstallprompt', event => {
+    if (isStandalone()) return;
+    event.preventDefault();
+    promptEvent = event;
+    paintInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    // On Android WebAPK, this can mean the user accepted the dialog, not that the app exists yet.
+    ++installAttempt;
+    promptEvent = null;
+    installAccepted();
+  });
+  standaloneMode.addEventListener?.('change', paintInstall);
+
 
   function draw() {
     if (!controls) return;
-    controls.install.hidden = isStandalone();
-    controls.install.textContent = promptEvent ? 'Install Roshan' : 'How to install';
+    paintInstall();
     controls.shell.textContent = !capable ? 'This browser does not support offline storage for Roshan.'
-      : shellReady ? 'App ready offline on this device.'
+      : shellReady ? 'Study pages ready offline in this browser.'
       : shellError ? 'Could not prepare the offline app. Check storage and retry while online.'
       : 'Preparing the app for offline use. This does not download recordings.';
     controls.retryShell.hidden = !capable || !shellError || shellReady;
@@ -421,8 +446,10 @@
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', 'Offline audio and installation settings');
     const installButton = element('button', 'How to install', 'roshan-install');
-    const installNote = element('p');
+    const installNote = element('p', null, 'roshan-install-note');
+    installNote.setAttribute('role', 'status');
     installNote.hidden = true;
+    installButton.setAttribute('aria-describedby', installNote.id);
     const shell = element('p', null, 'roshan-offline-shell');
     const retryShellButton = element('button', 'Retry offline setup', 'roshan-retry-shell');
     const progress = element('progress', null, 'roshan-offline-progress');
