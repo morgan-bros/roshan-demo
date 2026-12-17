@@ -1301,6 +1301,19 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
 </style>
 <link rel="stylesheet" href="assets/layout.css">
 <script src="assets/persian-fonts.js"></script>
+<style>
+.vocabulary-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.vocabulary-mode-tile{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:6px;padding:14px;border:1px solid var(--line);border-radius:14px}
+.vocabulary-mode-tile h2,.vocabulary-mode-tile p{margin:0}.vocabulary-mode-tile button{margin-top:auto}
+.vocabulary-session-top{gap:6px 12px;flex-wrap:wrap}.vocabulary-session-name{min-width:0;overflow-wrap:anywhere}
+.vocabulary-session-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button.sm.vocabulary-change-set{white-space:nowrap;min-height:40px}
+.vocabulary-setup>select{width:min(100%,36rem);min-height:44px;max-width:100%;scroll-margin-block:6rem 1rem}
+.vocabulary-setup label.setup-h{display:block}.vocabulary-advanced{margin-block:12px}.vocabulary-advanced summary{cursor:pointer;min-height:32px}
+.vocabulary-start-actions{margin-top:16px}.vocabulary-resume{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}
+.vocabulary-resume h2,.vocabulary-resume p{margin:0 0 3px}.vocabulary-resume h2{font-size:1.1rem;overflow-wrap:anywhere}
+.vocabulary-resume>div{min-width:0}.study-resume{justify-content:flex-start}.study-resume>div{width:100%}
+@media(max-width:650px){.vocabulary-mode-grid{grid-template-columns:1fr}.vocabulary-mode-tile{padding:12px}button.sm.vocabulary-change-set{min-height:44px}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -2282,9 +2295,14 @@ function setNav(view) {
 }
 const launch = (label, hash, className) => el('button',{type:'button',class:className,onclick:()=>go(hash)},label);
 App.views.learn = () => main.append(el('section',{class:'card setup roshan-study-hub'},
-  el('h1',{},'Study'),
-  el('p',{class:'meta'},'Choose how you want to work with vocabulary.'),
-  el('div',{class:'actions'},launch('Learn new words','#study','primary'),launch('Review flashcards','#practice'),launch('Test yourself','#quiz'))));
+  el('h1',{},'Study vocabulary'),
+  el('p',{class:'meta'},'Pick a mode, then choose a set. You can change sets or resume an unfinished session without going back to Lessons.'),
+  el('div',{class:'vocabulary-mode-grid'},
+    ...[['Study','Meet unfamiliar words, then answer questions.','#study'],
+        ['Practice','Review flashcards at your own pace.','#practice'],
+        ['Quiz','Test yourself without introductions.','#quiz']].map(([label,description,hash]) =>
+        el('div',{class:'vocabulary-mode-tile'},el('h2',{},label),el('p',{class:'meta'},description),
+          launch(label==='Study'?'Learn new words':label==='Practice'?'Review flashcards':'Test yourself',hash,label==='Study'?'primary':''))))));
 App.views.more = () => main.append(el('section',{class:'card setup'},
   el('h1',{},'More'),
   el('p',{class:'meta',id:'roshan-build-label'},'Roshan ', JSON.parse(document.getElementById('roshan-release').textContent).version),
@@ -2372,7 +2390,78 @@ function render(options) {
   const changedPage = previousIdentity && App.pageIdentity && previousIdentity !== App.pageIdentity;
   if (saved && !changedPage) restoreViewPosition(saved);
   else window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  if (focusVocabularySet) {
+    const requested = focusVocabularySet;
+    focusVocabularySet = null;
+    if (route.view === requested && !route.arg) {
+      const set = document.getElementById(vocabularySetId(requested));
+      if (set) {
+        set.focus({preventScroll:true});
+        set.scrollIntoView({block:'nearest',behavior:'instant'});
+      }
+    }
+  }
 }
+
+/* ---------- vocabulary session navigation ---------- */
+const vocabularySetId = mode => mode + '-set';
+let focusVocabularySet = null;
+function openVocabularySetup(mode) {
+  focusVocabularySet = mode;
+  go('#' + mode);
+}
+function vocabularySetOptions(select, scopes, value) {
+  const quick = el('optgroup', {label:'Common sets'});
+  const groups = new Map();
+  for (const item of scopes) {
+    if (!item.group) quick.append(el('option',{value:item.id,disabled:item.disabled},item.label));
+    else {
+      if (!groups.has(item.group)) groups.set(item.group,el('optgroup',{label:item.group}));
+      groups.get(item.group).append(el('option',{value:item.id,disabled:item.disabled},item.label));
+    }
+  }
+  select.replaceChildren(quick,...groups.values());
+  select.value=value;
+}
+function vocabularyLessonScopes() {
+  return days.filter(d => d.terms.length).map(d => ({
+    id:'lesson:' + d.key, label:dayTitle(d), group:weekName(d.week),
+    terms:d.terms, title:weekName(d.week) + ' · ' + dayTitle(d), dayKey:d.key
+  }));
+}
+function vocabularyChangeButton(mode, onclick = () => openVocabularySetup(mode)) {
+  return el('button',{id:mode + '-change-set',type:'button',class:'sm vocabulary-change-set',onclick},'Change set');
+}
+function vocabularySessionHeader(mode, title, count, onclick) {
+  return el('div',{class:'session-top vocabulary-session-top'},
+    el('span',{class:'vocabulary-session-name'},title),
+    el('div',{class:'vocabulary-session-actions'},count,vocabularyChangeButton(mode,onclick)));
+}
+function vocabularyResumeCard(mode, title, detail, onclick) {
+  return el('section',{class:'card setup vocabulary-resume','aria-label':'Saved ' + mode},
+    el('div',{},el('p',{class:'eyebrow'},'Saved ' + mode),el('h2',{},title),el('p',{class:'meta'},detail)),
+    el('button',{type:'button',class:'primary',onclick},'Resume ' + mode));
+}
+function confirmVocabularyReplacement(mode, priorTitle, start) {
+  if (document.querySelector('dialog[open]') || App.tutorialActive) return;
+  const opener = document.activeElement;
+  const route = routeKey(parseRoute());
+  const cancel = el('button',{type:'button',onclick:()=>dialog.close()},'Keep saved session');
+  const dialog = el('dialog',{class:'study-end-dialog vocabulary-replace','aria-labelledby':'vocabulary-replace-title','aria-describedby':'vocabulary-replace-description'},
+    el('h2',{id:'vocabulary-replace-title'},'Start new ' + mode + '?'),
+    el('p',{id:'vocabulary-replace-description'},'This replaces your unfinished ' + mode + ' in ' + priorTitle + '. Your previous answers and vocabulary progress stay saved.'),
+    el('div',{class:'actions'},cancel,el('button',{type:'button',class:'primary',onclick:()=>{
+      if (!dialog.open || routeKey(parseRoute()) !== route) return;
+      if (start()) dialog.close();
+    }},'Start new ' + mode)));
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    if (opener?.isConnected && routeKey(parseRoute())===route) opener.focus({preventScroll:true});
+  });
+  main.append(dialog); dialog.showModal(); cancel.focus({preventScroll:true});
+}
+Object.assign(App,{vocabularySetId,openVocabularySetup,vocabularySetOptions,vocabularyLessonScopes,
+  vocabularyChangeButton,vocabularySessionHeader,vocabularyResumeCard,confirmVocabularyReplacement});
 
 /* ---------- home ---------- */
 function renderHome() {
@@ -2512,9 +2601,15 @@ function startSession({ scope, title, terms, dayKey, direction }) {
   if (!pool.length) { toast('Nothing to practice here.'); return; }
   const queue = pool.map(r => r.key);
   if (prefs.shuffle) shuffle(queue);
-  session = { sessionVersion: SESSION_VERSION, datasetIdentity, scope, title, dayKey: dayKey || null, queue, pos: 0, got: [], again: [], revealed: false, direction: dir, started: Date.now() };
-  saveSession();
-  go('#practice/go');
+  const prior = session;
+  const start = () => {
+    if (session !== prior || App.tutorialActive || (App.sync && !App.sync.checkWritable())) return false;
+    const candidate = { sessionVersion: SESSION_VERSION, datasetIdentity, scope, title, dayKey: dayKey || null, queue, pos: 0, got: [], again: [], revealed: false, direction: dir, started: Date.now() };
+    if (!store.transaction({session:candidate}).ok) { toast('Practice could not start. Your previous position was kept.'); return false; }
+    session=candidate; go('#practice/go'); return true;
+  };
+  if (prior && !prior.finished && prior.pos < prior.queue.length) confirmVocabularyReplacement('practice',prior.title,start);
+  else start();
 }
 App.views.practice = function renderPractice(arg) {
   checkPracticeSession();
@@ -2533,26 +2628,45 @@ function renderSetup() {
     { id: 'week', label: weekName(lastDay.week), count: weekTerms.length, terms: weekTerms, title: weekName(lastDay.week) },
     { id: 'review', label: 'Review pile', count: pile.length, terms: pile, title: 'Review pile' },
     { id: 'audio', label: 'All with recordings', count: all.filter(hasAudio).length, terms: all.filter(hasAudio), title: 'Words with recordings' },
-    { id: 'all', label: (isChimishe ? 'Whole curriculum' : 'Whole course'), count: all.length, terms: all, title: (isChimishe ? 'Whole curriculum' : 'Whole course') },
+    { id: 'all', label: (isChimishe ? 'Whole curriculum' : 'Whole course'), terms: all, title: (isChimishe ? 'Whole curriculum' : 'Whole course') },
+    ...vocabularyLessonScopes(),
   ];
-  if (!scopes.find(s => s.id === scope && s.count)) scope = (scopes.find(s => s.count) || scopes[1]).id;
-  const card = el('section', { class: 'card setup' });
-  const chips = el('div', { class: 'choices', role: 'group', 'aria-label': 'What to practice' });
+  if (!scopes.some(s => s.id === scope)) scope = 'day';
+  const unfinished = session && !session.finished && session.pos < session.queue.length;
+  const card = el('section', { class: 'card setup vocabulary-setup' });
+  const set = el('select',{id:'practice-set','aria-describedby':'practice-set-count',onchange:()=>{scope=set.value;store.set('scope',scope);draw();}});
+  const countStatus = el('p',{id:'practice-set-count',class:'meta',role:'status'});
   const dirChips = el('div', { class: 'choices', role: 'group', 'aria-label': 'Direction' });
+  const start = el('button',{id:'practice-start',type:'button',class:'primary',onclick:()=>{
+    const s = scopes.find(x => x.id === scope);
+    if (s) startSession({...s,scope:s.id});
+  }},unfinished?'Start new practice':'Start practice');
+  const count = s => s.terms.filter(r => (prefs.direction!=='listen' || hasAudio(r)) &&
+    (!prefs.onlyUnknown || ['due','review'].includes(s.id) || statusOf(r)!=='known')).length;
   const draw = () => {
-    chips.replaceChildren(...scopes.map(s => el('button', { class: 'chip', 'aria-pressed': String(s.id === scope), disabled: !s.count, onclick: () => { scope = s.id; store.set('scope', scope); draw(); } }, s.label, el('small', {}, n(s.count)))));
-    dirChips.replaceChildren(...App.directions.map(([id, label]) => el('button', { class: 'chip', 'aria-pressed': String(prefs.direction === id), onclick: () => { prefs.direction = id; App.savePrefs(); draw(); } }, label)));
+    const rows = scopes.map(s=>{
+      const total=count(s);
+      return {...s,label:s.label+' ('+n(total)+')',disabled:!total && s.id!==scope};
+    });
+    vocabularySetOptions(set,rows,scope);
+    for (const button of dirChips.children) button.setAttribute('aria-pressed',String(button.dataset.direction===prefs.direction));
+    const chosen = scopes.find(s=>s.id===scope);
+    const total = chosen ? count(chosen) : 0;
+    start.disabled=!total;
+    countStatus.textContent=total ? plural(total,'card','cards')+' in '+chosen.title+'.' : 'No matching cards. Choose another set or direction.';
   };
+  for (const [id,label] of App.directions) dirChips.append(el('button',{type:'button',class:'chip',dataset:{direction:id},onclick:()=>{prefs.direction=id;App.savePrefs();draw();}},label));
+  const check = (key, label) => el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: !!prefs[key], onchange: e => { prefs[key] = e.target.checked; App.savePrefs(); draw(); } }), label);
   draw();
-  const check = (key, label) => el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: !!prefs[key], onchange: e => { prefs[key] = e.target.checked; App.savePrefs(); } }), label);
   card.append(
-    el('p', { class: 'eyebrow' }, 'Practice'), el('h2', {}, 'What do you want to drill?'),
-    el('p', { class: 'meta' }, 'One card at a time. Reveal, then say whether you knew it. Words you know come back later; words you miss come back sooner.'),
-    el('h3', { class: 'setup-h' }, 'Set'), chips,
-    el('h3', { class: 'setup-h' }, 'Direction'), dirChips,
-    check('shuffle', 'Shuffle the order'), check('autoplay', 'Play the recording automatically when there is one'), check('onlyUnknown', 'Skip words I already know'),
-    el('div', { class: 'actions', style: 'margin-top:20px' }, el('button', { class: 'primary', style: 'min-height:52px;padding:0 28px;font-size:1.05rem', onclick: () => { const s = scopes.find(x => x.id === scope); startSession({ ...s, scope: s.id }); } }, 'Start'),
-      el('button', { onclick: () => go('#lesson/' + encodeURIComponent(lastDay.key)) }, isChimishe ? 'Change source group' : 'Change lesson')));
+    el('p',{class:'eyebrow'},'Flashcards'),el('h1',{},'Practice'),
+    el('p',{class:'meta'},'Reveal each card, then say whether you knew it.'),
+    el('label',{class:'setup-h',for:'practice-set'},'Vocabulary set'),set,countStatus,
+    el('h3',{class:'setup-h'},'Direction'),dirChips,
+    el('details',{class:'vocabulary-advanced'},el('summary',{},'Practice options'),
+      check('shuffle','Shuffle the order'),check('autoplay','Play available recordings automatically'),check('onlyUnknown','Skip words I already know')),
+    el('div',{class:'actions vocabulary-start-actions'},start,launch('All study modes','#learn')));
+  if (unfinished) main.append(vocabularyResumeCard('practice',session.title,n(session.pos)+' of '+n(session.queue.length)+' cards completed',()=>go('#practice/resume')));
   main.append(card);
 }
 function currentCard() { return membershipRow(session.queue[session.pos],session.dayKey); }
@@ -2642,7 +2756,7 @@ function renderCard() {
   const current = () => generation === practiceRenderGeneration && session === captured && session.pos === pos && session.revealed === shown && !session.finished && !App.tutorialActive && parseRoute().view === 'practice' && ['go','resume'].includes(parseRoute().arg);
   const action = fn => (...args) => { if (current() && !document.querySelector('dialog[open]')) fn(...args); };
   const total = session.queue.length;
-  main.append(el('div', { class: 'session-top' }, el('span', {}, session.title), el('span', {}, el('b', {}, n(session.pos + 1)), ' / ' + n(total))));
+  main.append(vocabularySessionHeader('practice',session.title,el('span',{},el('b',{},n(session.pos+1)),' / '+n(total)),action(()=>openVocabularySetup('practice'))));
   main.append(el('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': session.pos }, el('i', { style: 'width:' + (100 * session.pos / total) + '%' })));
   let front, back, question;
   if (dir === 'fa') {
@@ -2718,6 +2832,7 @@ function renderDone() {
     el('div', { class: 'actions', style: 'justify-content:center;margin-top:18px' },
       missed ? el('button', { class: 'primary', onclick: () => { if (session !== completedSession) return; startSession({ scope: 'review', title: 'Missed from ' + completed.title, terms: missedTerms, dayKey: completed.dayKey, direction: completed.direction }); } }, 'Practice the ' + n(missed) + ' missed') : null,
       el('button', { onclick: () => { if (session !== completedSession) return; const t = completed.queue.map(k => membershipRow(k,completed.dayKey)); startSession({ scope: completed.scope, title: completed.title, terms: t, dayKey: completed.dayKey, direction: completed.direction }); } }, 'Go again'),
+      vocabularyChangeButton('practice'),
       el('button', { id: session.dayKey ? 'practice-back' : 'practice-home', onclick: () => { if (session !== completedSession) return; session = null; saveSession(); go(returnHash); } }, session.dayKey ? isChimishe ? 'Back to source group' : 'Back to lesson' : 'Home')));
   if (missed) card.append(el('div', { class: 'missed' }, el('h3', {}, 'Missed'), termList(missedTerms, true)));
   main.append(card);
@@ -2827,9 +2942,15 @@ function startQuiz({ title, terms, dayKey, dir, len, scope }) {
   pool = pool.filter(r => !seen.has(r.key) && seen.add(r.key));   // one question per occurrence
   shuffle(pool);
   if (len && pool.length > len) pool = pool.slice(0, len);
-  quiz = { sessionVersion: App.sessionVersion, datasetIdentity: App.datasetIdentity, title, dayKey: dayKey || null, scope: scope || null, dir, queue: pool.map(r => r.key), pos: 0, results: [], cur: null, started: Date.now() };
-  lastResult = null; save();
-  App.go('#quiz/go');
+  const prior = quiz;
+  const start = () => {
+    if (quiz !== prior || App.tutorialActive || (App.sync && !App.sync.checkWritable())) return false;
+    const candidate = { sessionVersion: App.sessionVersion, datasetIdentity: App.datasetIdentity, title, dayKey: dayKey || null, scope: scope || null, dir, queue: pool.map(r => r.key), pos: 0, results: [], cur: null, started: Date.now() };
+    if (!App.store.transaction({quiz:candidate}).ok) { App.toast('Quiz could not start. Your previous position was kept.'); return false; }
+    quiz=candidate; lastResult=null; App.go('#quiz/go'); return true;
+  };
+  if (valid(prior)) App.confirmVocabularyReplacement('quiz',prior.title,start);
+  else start();
 }
 
 App.startQuiz = startQuiz;
@@ -2843,45 +2964,53 @@ App.views.quiz = function (arg) {
 
 function renderSetup() {
   const resumable = valid(quiz);
-  if (resumable) App.$('#main').append(el('section', { class: 'card setup', style: 'margin-bottom:16px' },
-    el('p', { class: 'eyebrow' }, 'Unfinished quiz'), el('h2', {}, quiz.title),
-    el('p', { class: 'meta' }, n(quiz.pos) + ' of ' + n(quiz.queue.length) + ' questions completed'),
-    el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => App.go('#quiz/go') }, 'Resume quiz'),
-      el('button', { onclick: () => { quiz = null; save(); App.render(); } }, 'Discard quiz'))));
+  if (resumable) App.$('#main').append(App.vocabularyResumeCard('quiz',quiz.title,
+    n(quiz.results.length)+' of '+n(quiz.queue.length)+' questions answered',()=>App.go('#quiz/go')));
   const lastDay = (App.lastLesson && App.dayByKey.get(App.lastLesson)) || App.latestDay;
   const weekTerms = App.uniqueTerms(App.days.filter(x => x.week === lastDay.week && !x.isSupplement).flatMap(x => x.terms));
-  const pile = App.reviewPile(), due = App.dueTerms(), aud = App.all.filter(hasAudio);
   const scopes = [
-    { id: 'due', label: 'Due today', terms: due, title: 'Due today' },
-    { id: 'day', label: dayTitle(lastDay), terms: lastDay.terms, title: weekName(lastDay.week) + ' · ' + dayTitle(lastDay), dayKey: lastDay.key },
-    { id: 'week', label: weekName(lastDay.week), terms: weekTerms, title: weekName(lastDay.week) },
-    { id: 'review', label: 'Review pile', terms: pile, title: 'Review pile' },
-    { id: 'audio', label: 'All with recordings', terms: aud, title: 'Words with recordings' },
-    { id: 'all', label: (isChimishe ? 'Whole curriculum' : 'Whole course'), terms: App.all, title: (isChimishe ? 'Whole curriculum' : 'Whole course') },
+    { id:'day',label:'Current '+(isChimishe?'group':'lesson')+' · '+dayTitle(lastDay),terms:lastDay.terms,title:weekName(lastDay.week)+' · '+dayTitle(lastDay),dayKey:lastDay.key },
+    { id:'week',label:weekName(lastDay.week),terms:weekTerms,title:weekName(lastDay.week) },
+    { id:'due',label:'Due today',terms:App.dueTerms(),title:'Due today' },
+    { id:'review',label:'Review pile',terms:App.reviewPile(),title:'Review pile' },
+    { id:'audio',label:'All with recordings',terms:App.all.filter(hasAudio),title:'Words with recordings' },
+    { id:'all',label:'Whole curriculum',terms:App.all,title:'Whole curriculum' },
+    ...App.vocabularyLessonScopes(),
   ];
   const p = prefsGet();
-  if (!scopes.find(s => s.id === p.scope && s.terms.length)) p.scope = (scopes.find(s => s.terms.length) || scopes[1]).id;
-  const chips = el('div', { class: 'choices', role: 'group', 'aria-label': 'What to quiz' });
-  const dirChips = el('div', { class: 'choices', role: 'group', 'aria-label': 'Direction' });
-  const lenChips = el('div', { class: 'choices', role: 'group', 'aria-label': 'Length' });
+  if (!scopes.some(s=>s.id===p.scope)) p.scope='day';
+  const set = el('select',{id:'quiz-set','aria-describedby':'quiz-set-count',onchange:()=>{p.scope=set.value;prefsSet(p);draw();}});
+  const status = el('p',{id:'quiz-set-count',class:'meta',role:'status'});
+  const dirChips = el('div',{class:'choices',role:'group','aria-label':'Direction'});
+  const lenChips = el('div',{class:'choices',role:'group','aria-label':'Length'});
+  const start = el('button',{type:'button',id:'quiz-start',class:'primary quiz-start',onclick:()=>{
+    const s=scopes.find(x=>x.id===p.scope);
+    if (s) startQuiz({title:s.title,terms:s.terms,dayKey:s.dayKey,dir:p.dir,len:p.len,scope:s.id});
+  }},resumable?'Start new quiz':'Start quiz');
+  const count = s => p.dir==='listen' ? s.terms.filter(hasAudio).length : s.terms.length;
   const draw = () => {
-    const count = s => p.dir === 'listen' ? s.terms.filter(hasAudio).length : s.terms.length;
-    chips.replaceChildren(...scopes.map(s => el('button', { class: 'chip', 'aria-pressed': String(s.id === p.scope), disabled: !count(s), onclick: () => { p.scope = s.id; prefsSet(p); draw(); } }, s.label, el('small', {}, n(count(s))))));
-    dirChips.replaceChildren(...DIRS.map(([id, label]) => el('button', { class: 'chip', 'aria-pressed': String(p.dir === id), onclick: () => { p.dir = id; prefsSet(p); draw(); } }, label)));
-    lenChips.replaceChildren(...LENS.map(([v, label]) => el('button', { class: 'chip', 'aria-pressed': String(p.len === v), onclick: () => { p.len = v; prefsSet(p); draw(); } }, label)));
+    App.vocabularySetOptions(set,scopes.map(s=>{
+      const total=count(s);
+      return {...s,label:s.label+' ('+n(total)+')',disabled:!total && s.id!==p.scope};
+    }),p.scope);
+    for (const b of dirChips.children) b.setAttribute('aria-pressed',String(b.dataset.direction===p.dir));
+    for (const b of lenChips.children) b.setAttribute('aria-pressed',String(Number(b.dataset.length)===p.len));
+    const chosen = scopes.find(s=>s.id===p.scope);
+    const total = chosen ? count(chosen) : 0;
+    start.disabled=!total;
+    status.textContent=total ? plural(Math.min(total,p.len || total),'question','questions')+' from '+chosen.title+'.' :
+      p.dir==='listen'?'No recordings in this set. Choose another set or direction.':'No terms in this set. Choose another set.';
   };
+  for (const [id,label] of DIRS) dirChips.append(el('button',{type:'button',class:'chip',dataset:{direction:id},onclick:()=>{p.dir=id;prefsSet(p);draw();}},label));
+  for (const [v,label] of LENS) lenChips.append(el('button',{type:'button',class:'chip',dataset:{length:v},onclick:()=>{p.len=v;prefsSet(p);draw();}},label));
   draw();
-  const start = () => {
-    const s = scopes.find(x => x.id === p.scope);
-    startQuiz({ title: s.title, terms: s.terms, dayKey: s.dayKey, dir: p.dir, len: p.len, scope: s.id });
-  };
-  App.$('#main').append(el('section', { class: 'card setup quiz-setup' },
-    el('p', { class: 'eyebrow' }, 'Quiz'), el('h2', {}, 'Pick the right answer'),
-    el('p', { class: 'meta' }, 'Four choices, one tap. Press 1 to 4 on a keyboard. Every answer updates your review schedule.'),
-    el('h3', { class: 'setup-h' }, 'Set'), chips,
-    el('h3', { class: 'setup-h' }, 'Direction'), dirChips,
-    el('h3', { class: 'setup-h' }, 'Questions'), lenChips,
-    el('div', { class: 'actions', style: 'margin-top:20px' }, el('button', { class: 'primary quiz-start', onclick: start }, resumable ? 'Start new quiz' : 'Start quiz'))));
+  App.$('#main').append(el('section',{class:'card setup quiz-setup vocabulary-setup'},
+    el('p',{class:'eyebrow'},'Multiple choice'),el('h1',{},'Quiz'),
+    el('p',{class:'meta'},'Pick an answer. Each answer updates your review schedule.'),
+    el('label',{class:'setup-h',for:'quiz-set'},'Vocabulary set'),set,status,
+    el('h3',{class:'setup-h'},'Direction'),dirChips,
+    el('h3',{class:'setup-h'},'Questions'),lenChips,
+    el('div',{class:'actions vocabulary-start-actions'},start,launch('All study modes','#learn'))));
 }
 
 function renderQuestion() {
@@ -2894,7 +3023,7 @@ function renderQuestion() {
   const cur = quiz.cur, captured = quiz, position = quiz.pos, generation = ++quizRenderGeneration;
   const current = () => generation === quizRenderGeneration && quiz === captured && quiz.cur === cur && quiz.pos === position && App.parseRoute().view === 'quiz' && App.parseRoute().arg === 'go' && !App.tutorialActive;
   const action = fn => (...args) => { if (current() && !document.querySelector('dialog[open]')) fn(...args); };
-  main.append(el('div', { class: 'session-top' }, el('span', {}, quiz.title), el('span', { 'aria-live': 'polite' }, el('b', {}, n(quiz.pos + 1)), ' / ' + n(total))));
+  main.append(App.vocabularySessionHeader('quiz',quiz.title,el('span',{'aria-live':'polite'},el('b',{},n(quiz.pos+1)),' / '+n(total)),action(()=>App.openVocabularySetup('quiz'))));
   main.append(el('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': quiz.pos }, el('i', { style: 'width:' + (100 * quiz.pos / total) + '%' })));
 
   let prompt, q;
@@ -3015,6 +3144,7 @@ function renderDone() {
     el('div', { class: 'actions', style: 'justify-content:center;margin-top:18px' },
       missedTerms.length ? el('button', { class: 'primary', onclick: () => startQuiz({ title: 'Missed from ' + R.title, terms: missedTerms, dayKey: R.dayKey, dir: R.dir, len: 0, scope: R.scope }) }, 'Retry missed') : null,
       el('button', { class: missedTerms.length ? '' : 'primary', onclick: () => startQuiz({ title: R.title, terms: R.queue.map(k => App.membershipRow(k,R.dayKey)), dayKey: R.dayKey, dir: R.dir, len: 0, scope: R.scope }) }, 'Play again'),
+      App.vocabularyChangeButton('quiz'),
       el('button', { onclick: () => { lastResult = null; App.go('#home'); } }, 'Home')));
   if (missedTerms.length) card.append(el('div', { class: 'missed' }, el('h3', {}, 'Missed'), App.termList(missedTerms, true)));
   App.$('#main').append(card);
@@ -4138,6 +4268,7 @@ labHomeCard.order = 30;
   const BACKUP_KEYS = ['progress', 'daily', 'lab', 'goal', 'prefs', 'theme', 'lastLesson', 'scope', 'quizPrefs', 'labPrefs', 'mapPrefs', 'session', 'quiz', 'study'];
   const PREF_KEYS = ['goal', 'prefs', 'lastLesson', 'scope', 'quizPrefs', 'labPrefs', 'mapPrefs'];
   const SCOPES = ['due', 'day', 'week', 'review', 'audio', 'all'];
+  const vocabularyScopeOK = value => SCOPES.includes(value) || (typeof value === 'string' && value.startsWith('lesson:') && App.dayByKey.has(value.slice(7)));
   const ids = new Set(App.all.map(r => r.id));
   const priorDatasetIds = new Set();
   const identityHistory = App.data.identity_history;
@@ -4199,10 +4330,10 @@ labHomeCard.order = 30;
         const priorScheduledDay=(App.data.approved_schedule_session_migrations || []).some(m=>m && m.schema===1 && m.migration_kind==='schedule-only-v1' && m.to_dataset_identity===App.datasetIdentity && m.same_id_and_card_payloads_verified===true && Array.isArray(m.prior_day_keys) && m.prior_day_keys.includes(value));
         if (value !== null && !App.dayByKey.has(value) && !priorScheduledDay) throw new Error('The saved lesson is not in this course.');
       } else if (key === 'scope') {
-        if (!SCOPES.includes(value)) throw new Error('Invalid Practice set preference.');
+        if (!vocabularyScopeOK(value)) throw new Error('Invalid Practice set preference.');
       } else if (key === 'quizPrefs' || key === 'labPrefs') {
         checkObject(value, key === 'quizPrefs' ? 'Quiz preferences' : 'Lab preferences', key === 'quizPrefs' ? ['scope', 'dir', 'len'] : ['scope', 'len']);
-        if ((has(value, 'scope') && !(key === 'quizPrefs' ? SCOPES : ['day', 'week', 'audio', 'weak']).includes(value.scope)) || (has(value, 'len') && ![0, 10, 20].includes(value.len)) || (has(value, 'dir') && !['fa', 'en', 'listen'].includes(value.dir))) throw new Error('Invalid ' + key + ' values.');
+        if ((has(value, 'scope') && !(key === 'quizPrefs' ? vocabularyScopeOK(value.scope) : ['day', 'week', 'audio', 'weak'].includes(value.scope))) || (has(value, 'len') && ![0, 10, 20].includes(value.len)) || (has(value, 'dir') && !['fa', 'en', 'listen'].includes(value.dir))) throw new Error('Invalid ' + key + ' values.');
       } else if (key === 'mapPrefs') {
         checkObject(value, 'Map preferences', ['hintDismissed']);
         if (has(value, 'hintDismissed') && typeof value.hintDismissed !== 'boolean') throw new Error('Invalid Map preference.');
@@ -4996,7 +5127,7 @@ labHomeCard.order = 30;
   function show(index) {
     step = Math.max(0, Math.min(2,index));
     counter.textContent = 'Quick Start · ' + (step + 1) + ' of 3';
-    title.textContent = ['Pick a lesson', 'Try one card', 'Find Reading and Offline'][step];
+    title.textContent = ['Pick what to study','Try one card','Find Reading and Offline'][step];
     directions.replaceChildren(); modeNote = null;
     back.hidden = step === 0;
     next.textContent = step === 2 ? 'Done' : 'Next';
@@ -5004,7 +5135,7 @@ labHomeCard.order = 30;
     skip.hidden = step === 2;
     if (step === 0) {
       modeNote = el('p', {});
-      directions.append(modeNote, el('p', {}, 'Choose the 19-week WLC course or ChiMiShe, then pick a lesson or source group. Each curriculum keeps its own progress.'));
+      directions.append(modeNote, el('p',{},'Choose the 19-week WLC course or ChiMiShe. Each curriculum keeps its own progress. Open Lessons to browse, or pick any lesson or source group directly in Study, Practice or Quiz.'));
     } else if (step === 1) {
       const sample = el('div', {class:'quick-start-options', role:'group','aria-label':'Sample answer options'});
       for (const value of ['Book','Road','Water','Window']) sample.append(
@@ -5015,7 +5146,8 @@ labHomeCard.order = 30;
         el('ul', {class:'quick-start-modes'},
           el('li', {}, el('strong', {}, 'Study: '), 'Meet new words, then answer questions.'),
           el('li', {}, el('strong', {}, 'Practice: '), 'Review flashcards at your pace.'),
-          el('li', {}, el('strong', {}, 'Quiz: '), 'Test your recall without introductions.')));
+          el('li', {}, el('strong', {}, 'Quiz: '), 'Test your recall without introductions.')),
+        el('p',{class:'meta'},'Tap Change set during an exercise to browse without losing your place. Resume the saved session or start a new one. Starting a new one replaces only the unfinished position in that mode; previous answers stay saved.'));
       updateSample();
     } else {
       modeNote = el('p', {});
@@ -5034,7 +5166,8 @@ labHomeCard.order = 30;
       directions.append(modeNote,
         el('p', {}, 'Use Reading for timed passages. Use Offline to save recordings before you lose your connection. Change Color, Display mode, and Persian font in Settings. Reading setup also has a Font shortcut.'),
         el('div',{class:'actions quick-start-links'},
-          btn(saved ? 'Resume Study' : 'Start studying', () => leaveFor(saved?.hash || '#study'),{class:'primary'}),
+          btn('Choose a study mode',()=>leaveFor('#learn'),{class:'primary'}),
+          saved ? btn('Resume Study',()=>leaveFor(saved.hash)) : null,
           btn('Open Reading', () => leaveFor('#quiz/reading'))),
         preference ? el('details', {class:'quick-start-layout'},el('summary',{},'Change layout'),
           el('label',{for:'quick-start-layout'},'Layout'),layoutSelect) : null);
@@ -5995,7 +6128,8 @@ labHomeCard.order = 30;
   function startPass(keys, title, scope, dayKey, replace = false) {
     if (legacyLoanRow) keys = [...new Set(keys.map(k => legacyLoan(k) ? 'verb-supp-137' : k))];
     const v = clone(state), p = v.prefs;
-    if (v.pass && !replace) { openConfirmation({ kind: 'replace', keys, title, scope, dayKey }, 'study-start'); return; }
+    const unfinished = v.pass && (v.pass.offset < v.pass.keys.length || (v.session && v.session.phase !== 'done'));
+    if (unfinished && !replace) { openConfirmation({ kind: 'replace', keys, title, scope, dayKey }, 'study-start'); return; }
     const candidate = { id: uid(), title, keys: keys.slice(), offset: 0, format: p.format, batch: p.batch, started: Date.now(), scope, dayKey };
     const s = newSession(candidate, v); if (!s) { A.render(); return; }
     if (!s.intros.length) s.phase = 'base';
@@ -6087,37 +6221,40 @@ labHomeCard.order = 30;
   }
   function setup() {
     const root = A.$('#main'), p = state.prefs, selected = selectedSet(p.scope), keys = selected.keys.slice(0, p.batch || undefined), count = keys.length * modesOf(p.format).length;
-    root.append(el('div', { class: 'view-title' }, el('div', {}, el('p', { class: 'eyebrow' }, 'Guided Study'), el('h1', {}, 'Meet the words. Then use them.'), el('p', { class: 'meta' }, 'Study introduces unfamiliar terms before multiple choice. Practice keeps self-paced flashcards; Quiz tests you without introductions.'))));
+    root.append(el('div',{class:'view-title'},el('div',{},el('p',{class:'eyebrow'},'Guided Study'),el('h1',{},'Study'),el('p',{class:'meta'},'Meet unfamiliar terms before answering questions.'))));
     if (invalidSaved) root.append(el('section', { class: 'card setup', role: 'alert' }, el('h2', {}, 'Saved Study state needs recovery'), el('p', {}, 'Its data is kept in browser storage. Other Roshan progress is available. Starting Study is blocked so this saved state is not overwritten.')));
     if (state.pass) {
       const pass = state.pass, s = state.session;
-      const card = el('section', { class: 'card setup', style: 'margin-bottom:16px' }, el('h2', {}, 'Saved Study pass · ' + pass.title),
-        el('p', { class: 'meta' }, n(pass.offset) + ' of ' + n(pass.keys.length) + ' terms have completed base coverage. ' + LABELS[pass.format] + ' · batch ' + (pass.batch || 'All') + '.'),
-        el('p', { class: 'meta' }, 'A completed pass is practice, not permanent mastery. Changing the controls below applies to a new pass.'));
+      const card = el('section',{class:'card setup vocabulary-resume study-resume','aria-label':'Saved Study pass'},
+        el('div',{},el('p',{class:'eyebrow'},'Saved Study pass'),el('h2',{},pass.title),
+          el('p',{class:'meta'},n(pass.offset)+' of '+n(pass.keys.length)+' terms covered · '+LABELS[pass.format])));
       if (s && s.phase !== 'done') card.append(btn('study-resume', 'Resume batch', resume, 'primary'));
       else if (pass.offset < pass.keys.length) card.append(btn('study-next-batch', 'Continue next batch', nextBatch, 'primary'));
       else card.append(btn('study-new-pass', 'Start another pass', () => startPass(pass.keys, pass.title, pass.scope, pass.dayKey, true), 'primary'));
       if (s) card.append(btn('study-results', s.phase === 'done' ? 'View batch results' : 'View paused batch', () => A.go(s.phase === 'done' ? '#study/go' : '#study/paused')));
       card.append(btn('study-discard', 'Discard saved pass', () => openConfirmation({ kind: 'discard' }, 'study-discard'))); root.append(card);
     }
-    const set = el('select', { id: 'study-set', 'aria-label': 'Study set', onchange: guard(e => updatePrefs({ scope: e.target.value })) });
-    const scopes = [['day', 'Current lesson / source group'], ['week', 'Current week / group'], ['due', 'Due today'], ['review', 'Review pile'], ['all', 'Whole curriculum']];
-    if (!scopes.some(x => x[0] === p.scope)) scopes.unshift([p.scope, selected.title]);
-    for (const [id, label] of scopes) set.append(el('option', { value: id }, label)); set.value = p.scope;
+    const set = el('select',{id:'study-set','aria-describedby':'study-preview',onchange:guard(e=>updatePrefs({scope:e.target.value}))});
+    const scopes = [{id:'day',label:A.isChimishe?'Current source group':'Current lesson'},{id:'week',label:A.isChimishe?'Current section':'Current week'},
+      {id:'due',label:'Due today'},{id:'review',label:'Review pile'},{id:'all',label:'Whole curriculum'},...A.vocabularyLessonScopes()];
+    if (!scopes.some(x=>x.id===p.scope)) scopes.unshift({id:p.scope,label:selected.title});
+    A.vocabularySetOptions(set,scopes,p.scope);
     const formats = el('div', { class: 'choices', role: 'group', 'aria-label': 'Study format' }, ['mixed', ...MODES].map(m => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(p.format === m), dataset: { studyFormat: m }, onclick: guard(() => updatePrefs({ format: m })) }, LABELS[m])));
     const batches = el('div', { class: 'choices', role: 'group', 'aria-label': 'Study batch size' }, BATCHES.map(b => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(p.batch === b), dataset: { studyBatch: String(b) }, onclick: guard(() => updatePrefs({ batch: b })) }, b || 'All')));
     const revisit = el('input', { type: 'checkbox', id: 'study-revisit', checked: p.revisit, onchange: guard(e => updatePrefs({ revisit: e.target.checked })) });
     const start = btn('study-start', state.pass ? 'Start new pass' : 'Start Study', () => startPass(selected.keys, selected.title, p.scope, selected.dayKey), 'primary'); start.disabled = !keys.length || invalidSaved;
-    root.append(el('section', { class: 'card setup study-setup' }, el('h2', {}, selected.title), el('label', { for: 'study-set' }, 'Set'), set,
-      el('h3', { class: 'setup-h' }, 'Format'), formats, el('h3', { class: 'setup-h' }, 'Terms per batch'), batches,
-      el('p', { id: 'study-preview', class: 'study-preview', role: 'status', 'aria-live': 'polite' }, n(keys.length) + ' terms · ' + n(count) + ' base questions in the first batch · ' + n(selected.keys.length) + ' terms in this pass'),
-      el('label', { for: 'study-revisit', class: 'study-check' }, revisit, ' Revisit introductions, including previously introduced or known terms'), audioSettings(),
+    root.append(el('section',{class:'card setup study-setup vocabulary-setup'},el('h2',{},state.pass?'New Study session':'Choose what to study'),
+      el('label',{class:'setup-h',for:'study-set'},'Vocabulary set'),set,
+      el('p',{id:'study-preview',class:'study-preview',role:'status'},selected.title+' · '+n(keys.length)+' terms and '+n(count)+' questions in the first batch · '+n(selected.keys.length)+' terms total'),
+      el('h3',{class:'setup-h'},'Format'),formats,el('h3',{class:'setup-h'},'Terms per batch'),batches,
+      el('details',{class:'vocabulary-advanced'},el('summary',{},'Study options'),
+        el('label',{for:'study-revisit',class:'study-check'},revisit,' Revisit introductions, including previously introduced or known terms'),audioSettings()),
       el('details', { class: 'study-help' }, el('summary', {}, 'How Study works'),
       el('p', { class: 'meta' }, 'Introductions and skips do not count as correct answers. Review scheduling updates once per term after its base questions.'),
       el('p', { class: 'meta' }, 'Mixed asks every term in all four formats. A smaller final batch is allowed. Mistakes and skips return once after the base questions, with their own retry counter.'),
       el('p', { class: 'meta' }, 'Button hints show Study shortcuts. Space continues; B returns to Study; Esc asks to end, or closes the current popup; I opens Information; R replays; S skips an unanswered question. Letter shortcuts use the physical Latin key positions with English or Persian layouts. Release the key before using it again. Typing and native control keys keep their usual behavior.'),
       el('p', { class: 'meta' }, 'Choices come from this curriculum. Shared definitions, spelling, likely homophones and recordings are screened conservatively; unusual synonyms may still need judgment. Fewer than four safe choices are labelled; fewer than two blocks the batch.')),
-      start, btn('study-back-home', 'Back', () => A.go('#home'))));
+      el('div',{class:'actions vocabulary-start-actions'},start,btn('study-back-home','All study modes',()=>A.go('#learn')))));
     if (notice) root.append(el('section', { class: 'card setup', role: 'alert' }, el('p', {}, notice)));
     confirmation(root);
   }
@@ -6172,10 +6309,12 @@ labHomeCard.order = 30;
     });
     const dialog = el('dialog', { id: 'study-confirm-dialog', class: 'study-end-dialog study-confirm', 'aria-labelledby': 'study-confirm-title', 'aria-describedby': 'study-confirm-description',
       oncancel: event => { event.preventDefault(); cancel.click(); } },
-      el('h2', { id: 'study-confirm-title' }, c.kind === 'discard' ? 'Discard this saved pass?' : c.kind === 'restart' ? 'Restart this batch?' : 'Replace the saved pass?'),
-      el('p', { id: 'study-confirm-description' }, 'The current pass position will be replaced. Earlier answer progress, modality scores and introductions stay saved.'),
+      el('h2', { id: 'study-confirm-title' }, c.kind === 'discard' ? 'Discard this saved pass?' : c.kind === 'restart' ? 'Restart this batch?' : 'Start new Study session?'),
+      el('p',{id:'study-confirm-description'},c.kind==='replace'
+        ? 'Starting '+c.title+' replaces the unfinished pass in '+state.pass.title+'. Your previous answers, vocabulary progress and introductions stay saved.'
+        : 'The current pass position will be replaced. Earlier answer progress, modality scores and introductions stay saved.'),
       el('p', { id: 'study-confirm-status', role: 'alert' }, notice),
-      el('div', { class: 'actions' }, cancel, btn('study-confirm', c.kind === 'discard' ? 'Discard pass' : c.kind === 'restart' ? 'Restart batch' : 'Replace pass', () => {
+      el('div', { class: 'actions' }, cancel, btn('study-confirm', c.kind === 'discard' ? 'Discard pass' : c.kind === 'restart' ? 'Restart batch' : 'Start new pass', () => {
         if (!current()) return;
         if (c.kind === 'discard') { const v = clone(state); v.pass = null; v.session = null; if (commit(v)) { confirm = null; A.go('#study'); } }
         else if (c.kind === 'restart') restart();
@@ -6201,7 +6340,8 @@ labHomeCard.order = 30;
   }
   function top(s) {
     const p = state.pass;
-    A.$('#main').append(el('div', { class: 'session-top' }, el('span', {}, p.title), el('span', {}, 'Batch terms ' + n(s.start + 1) + '–' + n(s.start + s.keys.length) + ' of ' + n(p.keys.length))),
+    A.$('#main').append(A.vocabularySessionHeader('study',p.title,el('span',{},'Terms '+n(s.start+1)+'–'+n(s.start+s.keys.length)+' of '+n(p.keys.length)),
+        guard(()=>{if (!document.querySelector('dialog[open]')) A.openVocabularySetup('study');})),
       el('p', { class: 'meta study-counters', id: 'study-counters' }, 'Base questions: ' + n(s.results.length) + ' / ' + n(s.base.length) + ' · Retry questions: ' + n(s.retryResults.length) + ' / ' + n(s.retry.length)));
   }
   function controls(primary, side, middle = null) {
