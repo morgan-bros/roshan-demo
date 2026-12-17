@@ -1,0 +1,268 @@
+'use strict';
+// npm install --no-save playwright && npx playwright install chromium
+// node tests/study_flow.cjs [candidate-root] [baseline-html] [baseline-asset-root]
+// With a baseline, checks old and new through the same origin, including offline update.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,devices}=require('playwright');
+const candidate=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const baseline=process.argv[3]?path.resolve(process.argv[3]):null;
+const baselineAssets=process.argv[4]?path.resolve(process.argv[4]):candidate;
+const version=(root)=>fs.readFileSync(path.join(root,'assets/pwa-shared.js'),'utf8').match(/shellVersion = '([^']+)'/)[1];
+const basename=(p)=>p.split('/').filter(Boolean)[0];
+const rootPath='/roshan-demo/';
+const mime={html:'text/html',js:'application/javascript',css:'text/css',json:'application/json',woff2:'font/woff2',ttf:'font/ttf',webmanifest:'application/manifest+json',png:'image/png',mp3:'audio/mpeg',ico:'image/x-icon',svg:'image/svg+xml'};
+const archive=JSON.parse(fs.readFileSync(path.join(candidate,'pwa-media-index.json'),'utf8'));
+const recording=archive.files.map(([rel])=>rel).find(rel=>fs.existsSync(path.join(candidate,rel))||fs.existsSync(path.join(baselineAssets,rel)))||null;
+let old=false;
+const server=http.createServer((req,res)=>{
+  const p=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+  const rel=p.slice(rootPath.length)||'index.html';
+  if(!p.startsWith(rootPath)||rel.includes('..')) return res.writeHead(404).end();
+  let file=old&&rel==='Roshan.html'?baseline:path.join(old?baselineAssets:candidate,rel);
+  if(!fs.existsSync(file)&&basename(rel)==='media') file=path.join(baselineAssets,rel);
+  if(!fs.existsSync(file)||!fs.statSync(file).isFile()) return res.writeHead(404).end();
+  const stat=fs.statSync(file),range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
+  const headers={'Content-Type':mime[path.extname(file).slice(1)]||'application/octet-stream','Cache-Control':'no-store'};
+  if(range) {
+    const start=Number(range[1]),end=Math.min(range[2]?Number(range[2]):stat.size-1,stat.size-1);
+    if(start>end)return res.writeHead(416).end();
+    res.writeHead(206,{...headers,'Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+stat.size,'Accept-Ranges':'bytes'});
+    fs.createReadStream(file,{start,end}).pipe(res);return;
+  }
+  res.writeHead(200,{...headers,'Content-Length':stat.size});fs.createReadStream(file).pipe(res);
+});
+const visible=(page,sel)=>page.locator(sel).first().waitFor({state:'visible'});
+const blankContext = browser=>browser.newContext({viewport:{width:1200,height:900},reducedMotion:'reduce'});
+const sessionSnapshot=(page,key)=>page.evaluate(key=>window.App.store.get(key,null),key);
+const progress=page=>page.evaluate(()=>JSON.stringify(window.App.progress));
+const waitHash=(page,hash)=>page.waitForFunction(hash=>location.hash===hash,hash);
+const click=(p,s)=>p.locator(s).first().click();
+const nav=async(p,hash)=>{
+  await p.evaluate(h=>{location.hash=h;},hash);
+  await waitHash(p,hash);
+};
+const chooseOther=async(p,mode)=>{
+  const next=await p.locator('#'+mode+'-set').evaluate(set=>[...set.options].find(o=>o.value.startsWith('lesson:')&&!o.disabled&&o.value!==set.value)?.value);
+  assert(next,'At least one other lesson/source group must be available');
+  await p.locator('#'+mode+'-set').selectOption(next); return next.slice(7);
+};
+const assertVisibleInWidth=async(p,selector)=>{
+  const bounds=await p.locator(selector).evaluate(e=>({l:e.getBoundingClientRect().left,r:e.getBoundingClientRect().right,w:document.documentElement.clientWidth,h:e.getBoundingClientRect().height}));
+  assert(bounds.l>=-0.5&&bounds.r<=bounds.w+0.5&&bounds.h>=40,JSON.stringify(bounds));
+};
+async function firstVisit(context,url){
+  const p=await context.newPage(),errors=[];
+  p.on('pageerror',error=>errors.push(error.stack||error.message));
+  await p.goto(url,{waitUntil:'domcontentloaded',timeout:90000});
+  await p.waitForFunction(()=>!!window.App&&typeof App.views.learn==='function');
+  return {p,errors};
+}
+async function tutorial(p){
+  await click(p,'#quick-start-home');
+  await visible(p,'#quick-start-dialog[open]');
+  assert.match(await p.locator('#quick-start-title').textContent(),/Pick what to study/);
+  await p.getByRole('button',{name:'Next',exact:true}).click();
+  assert.match(await p.locator('#quick-start-dialog').textContent(),/Change set.* previous answers stay saved/);
+  await click(p,'[data-sample-answer="Book"]');
+  assert.match(await p.locator('#quick-start-feedback').textContent(),/Correct/);
+  assert.equal(await progress(p),'{}');
+  await p.getByRole('button',{name:'Next',exact:true}).click();
+  await p.getByRole('button',{name:'Choose a study mode',exact:true}).click();
+  await waitHash(p,'#learn');await visible(p,'.vocabulary-mode-grid');
+}
+async function study(p){
+  await p.getByRole('button',{name:'Learn new words',exact:true}).click();await visible(p,'#study-set');
+  await click(p,'[data-study-format="fa-en"]');
+  const set=await chooseOther(p,'study');
+  await click(p,'#study-start');await visible(p,'#study-change-set');
+  await assertVisibleInWidth(p,'#study-change-set');
+  await click(p,'#study-intro-skip-all');
+  await click(p,'#study-option-0');await visible(p,'.study-feedback');
+  const before=await sessionSnapshot(p,'study');
+  const graded=await progress(p);assert.notEqual(graded,'{}');
+  assert.equal(before.pass.dayKey,set);assert.equal(before.session.results.length,1);
+  await click(p,'#study-change-set');await visible(p,'#study-set');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'study-set');
+  assert.deepEqual(await sessionSnapshot(p,'study'),before);
+  const other=await chooseOther(p,'study');
+  await click(p,'#study-start');await visible(p,'#study-confirm-dialog[open]');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#study-confirm-dialog').count(),0);
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'study-start');
+  await click(p,'#study-resume');await visible(p,'.study-feedback');
+  const resumed=await sessionSnapshot(p,'study');
+  assert.equal(resumed.session.id,before.session.id); assert.equal(resumed.session.results.length,1);
+  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await click(p,'#study-start');await visible(p,'#study-confirm-dialog[open]');
+  await click(p,'#study-confirm');await visible(p,'#study-change-set');
+  assert.equal((await sessionSnapshot(p,'study')).pass.dayKey,other);
+  assert.equal(await progress(p),graded);
+  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await p.getByRole('button',{name:'All study modes',exact:true}).click();await waitHash(p,'#learn');
+}
+async function practice(p){
+  await p.getByRole('button',{name:'Review flashcards',exact:true}).click();await visible(p,'#practice-set');
+  const set=await chooseOther(p,'practice');
+  await click(p,'#practice-start');await visible(p,'#practice-reveal');
+  await click(p,'#practice-reveal');await click(p,'#practice-known');
+  const before=await sessionSnapshot(p,'session'),graded=await progress(p);
+  assert.equal(before.dayKey,set);assert.equal(before.pos,1);
+  await assertVisibleInWidth(p,'#practice-change-set');
+  await click(p,'#practice-change-set');await visible(p,'#practice-set');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'practice-set');
+  assert.deepEqual(await sessionSnapshot(p,'session'),before);
+  const other=await chooseOther(p,'practice');
+  await click(p,'#practice-start');await visible(p,'.vocabulary-replace[open]');
+  await p.getByRole('button',{name:'Keep saved session',exact:true}).click();
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'practice-start');
+  await p.getByRole('button',{name:'Resume practice',exact:true}).click();await visible(p,'#practice-reveal');
+  assert.deepEqual(await sessionSnapshot(p,'session'),before);
+  await click(p,'#practice-change-set');await visible(p,'#practice-set');
+  await click(p,'#practice-start');await visible(p,'.vocabulary-replace[open]');
+  await p.locator('.vocabulary-replace').getByRole('button',{name:'Start new practice',exact:true}).click();
+  await visible(p,'#practice-reveal');
+  assert.equal((await sessionSnapshot(p,'session')).dayKey,other);
+  assert.equal(await progress(p),graded);
+  await click(p,'#practice-change-set');await visible(p,'#practice-set');
+  await p.getByRole('button',{name:'All study modes',exact:true}).click();await waitHash(p,'#learn');
+}
+async function quiz(p){
+  await p.getByRole('button',{name:'Test yourself',exact:true}).click();await visible(p,'#quiz-set');
+  const set=await chooseOther(p,'quiz');
+  await click(p,'#quiz-start');await visible(p,'#quiz-option-0');
+  await p.locator('#quiz-option-0').click();
+  await p.waitForFunction(()=>window.App.store.get('quiz',null)?.pos===1);
+  const graded=await progress(p), before=await sessionSnapshot(p,'quiz');
+  assert.equal(before.dayKey,set);assert.equal(before.results.length,1);
+  await assertVisibleInWidth(p,'#quiz-change-set');
+  await click(p,'#quiz-change-set');await visible(p,'#quiz-set');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'quiz-set');
+  const saved=await sessionSnapshot(p,'quiz');
+  assert.equal(saved.pos,before.pos);assert.deepEqual(saved.results,before.results);
+  const other=await chooseOther(p,'quiz');
+  await click(p,'#quiz-start');await visible(p,'.vocabulary-replace[open]');
+  await p.keyboard.press('Escape');
+  await p.locator('.vocabulary-replace').waitFor({state:'detached'});
+  await p.getByRole('button',{name:'Resume quiz',exact:true}).click();await visible(p,'#quiz-option-0');
+  assert.deepEqual((await sessionSnapshot(p,'quiz')).results,before.results);
+  await click(p,'#quiz-change-set');await visible(p,'#quiz-set');
+  await click(p,'#quiz-start');await visible(p,'.vocabulary-replace[open]');
+  await p.locator('.vocabulary-replace').getByRole('button',{name:'Start new quiz',exact:true}).click();await visible(p,'#quiz-option-0');
+  assert.equal((await sessionSnapshot(p,'quiz')).dayKey,other);
+  assert.equal(await progress(p),graded);
+}
+async function backup(p){
+  await nav(p,'#settings');await visible(p,'#tx-export');
+  const event=p.waitForEvent('download');
+  await click(p,'#tx-export');
+  const downloaded=await event;
+  const data=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));
+  assert.equal(typeof data.keys.progress,'object');
+  assert(data.keys.scope.startsWith('lesson:'));
+  assert(data.keys.quizPrefs.scope.startsWith('lesson:'));
+  assert(data.keys.study.prefs.scope.startsWith('lesson:'));
+  assert.equal(data.keys.session.dayKey,data.keys.scope.slice(7));
+  assert.equal(data.keys.quiz.dayKey,data.keys.quizPrefs.scope.slice(7));
+}
+async function completedStudy(p){
+  await nav(p,'#study');await visible(p,'#study-set');
+  if(await p.locator('#study-discard').count()){
+    await click(p,'#study-discard');await click(p,'#study-confirm');
+  }
+  const small=await p.evaluate(()=>App.days.filter(d=>d.terms.length>1).sort((a,b)=>a.terms.length-b.terms.length).map(d=>({key:d.key,count:d.terms.length}))[0]);
+  assert(small,'Small real lesson needed for roster completion');
+  await p.locator('#study-set').selectOption('lesson:'+small.key);
+  await click(p,'[data-study-format="fa-en"]');await click(p,'[data-study-batch="0"]');
+  await click(p,'#study-start');await visible(p,'#study-change-set');
+  if(await p.locator('#study-intro-skip-all').count())await click(p,'#study-intro-skip-all');
+  for(let i=0;i<small.count;i++){
+    await click(p,'#study-skip');await click(p,'#study-next');
+  }
+  await click(p,'#study-finish-retries');await visible(p,'.study-summary');
+  const done=await sessionSnapshot(p,'study');assert.equal(done.pass.offset,done.pass.keys.length);assert.equal(done.session.phase,'done');
+  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await chooseOther(p,'study');await click(p,'#study-start');
+  await visible(p,'#study-change-set');assert.equal(await p.locator('#study-confirm-dialog').count(),0);
+}
+async function waitWorker(p,shellVersion){
+  await p.evaluate(async()=>{
+    await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(Error('SW ready timeout')),90000))]);
+  });
+  const until=Date.now()+100000;
+  while(Date.now()<until){
+    const ready=await p.evaluate(async v=>{
+      const keys=await caches.keys(),cacheName=keys.find(x=>x.endsWith(':shell:'+v));
+      if(!cacheName||keys.filter(x=>x.includes(':shell:')).length!==1)return false;
+      return Boolean(await caches.match(new URL('.roshan-offline-shell-ready',location.href),{cacheName}));
+    },shellVersion);
+    if(ready) return;
+    await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
+}
+async function upgrade(browser,url){
+  old=true;
+  const ctx=await blankContext(browser),{p,errors}=await firstVisit(ctx,url);
+  try{
+    assert.equal(await p.locator('.vocabulary-mode-grid').count(),0);
+    await nav(p,'#practice');await visible(p,'[aria-label="What to practice"]');
+    await p.getByRole('button',{name:'Start',exact:true}).click();await visible(p,'#practice-reveal');
+    assert.equal(await p.locator('#practice-change-set').count(),0);
+    await click(p,'#practice-reveal');await click(p,'#practice-known');
+    await waitWorker(p,version(baselineAssets));
+    const saved=await sessionSnapshot(p,'session'),graded=await progress(p);
+    const cacheBytes=recording?await p.evaluate(async recording=>{
+      const request=new URL(recording,location.href); const source=await fetch(request);
+      if(!source.ok)throw Error('Missing test recording');
+      const app=window.RoshanPwa,names=app.names(new URL('./',location.href));
+      const bytes=Number(source.headers.get('Content-Length'));
+      await (await caches.open(names.audioCache)).put(request,source);
+      return {bytes,name:names.audioCache};
+    },recording):null;
+    old=false;
+    await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration())?.update();});
+    await waitWorker(p,version(candidate));
+    await p.reload({waitUntil:'domcontentloaded',timeout:90000});
+    await p.waitForFunction(v=>window.RoshanPwa?.shellVersion===v,version(candidate));
+    await visible(p,'#practice-change-set');
+    await ctx.setOffline(true);
+    await p.goto(url.replace('#home','#practice/go'),{waitUntil:'domcontentloaded',timeout:90000});
+    await visible(p,'#practice-change-set');
+    assert.deepEqual(await sessionSnapshot(p,'session'),saved);assert.equal(await progress(p),graded);
+    if(cacheBytes) {
+      const cached=await p.evaluate(async path=>{
+        const response=await fetch(new URL(path,location.href),{headers:{Range:'bytes=0-15'}});
+        return {status:response.status,bytes:(await response.arrayBuffer()).byteLength,cache:await caches.keys()};
+      },recording);
+      assert.equal(cached.status,206);assert.equal(cached.bytes,16);assert(cached.cache.includes(cacheBytes.name));
+    }
+    assert.deepEqual(errors,[]);
+    console.log('baseline missing Change set; upgrade keeps exact active Practice position, graded data and '+(cacheBytes?'cached audio byte ranges':'shell offline (no audio fixture available)'));
+  }finally{old=false;await ctx.close();}
+}
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port+rootPath+'Roshan.html';
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+  try{
+    const desktop={viewport:{width:1200,height:900},reducedMotion:'reduce'};
+    const phones={
+      'Android portrait':{...devices['Pixel 7'],viewport:{width:390,height:732},reducedMotion:'reduce'},
+      'short phone':{...devices['Pixel 7'],viewport:{width:360,height:620},reducedMotion:'reduce'},
+      'tablet':{...devices['Pixel 7'],viewport:{width:820,height:920},reducedMotion:'reduce'},
+    };
+    for (const [name,settings] of Object.entries({desktop,...phones})) {
+      if(process.env.STUDY_PROFILE && !name.includes(process.env.STUDY_PROFILE)) continue;
+      const context=await browser.newContext(settings);
+      try{
+        const suffix=name==='tablet'?'?curriculum=chimishe':'';
+        const {p,errors}=await firstVisit(context,base+suffix+'#home');
+        await tutorial(p);await study(p);await practice(p);await quiz(p);await backup(p);
+        if(name==='desktop') await completedStudy(p);
+        assert.deepEqual(errors,[]);
+        console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
+      }finally{await context.close();}
+    }
+    if(baseline&&(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='upgrade')) await upgrade(browser,base+'#home');
+  }finally{await browser.close();server.close();}
+})().catch(error=>{console.error(error);server.close();process.exitCode=1;});
