@@ -236,6 +236,36 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function retryRecording(browser,url){
+  const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+  try{
+    let unavailable=true,requests=0;
+    // Supply a short silent PCM sample. No recordings or network needed.
+    const wav=Buffer.alloc(844,128);
+    wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
+    wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+    wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);
+    wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(800,40);
+    await context.route('**/media/**',route=>{
+      requests++;
+      return route.fulfill(unavailable?{status:503}:{status:200,contentType:'audio/wav',body:wav});
+    });
+    const {p,errors}=await firstVisit(context,url);
+    await p.getByRole('button',{name:'Open lesson',exact:true}).first().click();
+    const play=p.locator('.term [data-play]').first();
+    await play.click();await p.waitForFunction(()=>!!App.audio.error);
+    const before=requests,source=await p.evaluate(()=>App.audio.currentSrc);
+    assert(before>0&&source);
+    unavailable=false;
+    await play.click();
+    await p.waitForFunction(()=>App.audio.ended&&App.audio.error===null,null,{timeout:5000});
+    assert(requests>before,'Retry must request the recording again');
+    assert.equal(await p.evaluate(()=>App.audio.currentSrc),source);
+    assert.equal(await progress(p),'{}');
+    assert.deepEqual(errors,[]);
+    console.log('One Play after a temporary failure reloaded the same recording and played to the end.');
+  }finally{await context.close();}
+}
 async function progressLabels(browser,url){
   const context=await blankContext(browser);
   try{
@@ -422,6 +452,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='replay')await retryRecording(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='counts')await progressLabels(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='card')await practiceCard(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='contrast')await checkContrast(browser,base+'#home');

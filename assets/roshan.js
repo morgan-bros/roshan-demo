@@ -204,6 +204,12 @@
       if(help)help.textContent='One graded answer a day keeps your streak. Each graded card counts in Practice and Quiz. Study counts a term once when you finish its first round. Skipping every question for a term earns no credit. Retries don’t count.';
     }
   }
+  // A failed media element cannot retry from currentTime alone. Forget
+  // just its playing key so the next Play reloads the same recording.
+  // Never retry automatically or remove a saved recording.
+  App.audio.addEventListener('error',()=>{
+    if(App.audio.error)App.stopAudio();
+  });
   function presentation(route){
     catalogControls();
     describeProgress();
