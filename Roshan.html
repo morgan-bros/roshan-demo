@@ -664,6 +664,15 @@ main:has(.study-question,.study-intro){padding-top:12px;padding-bottom:12px}
 
 </style>
 <style id="vocabulary-picker-style">
+/* The same pill, dialog, and surface/ink variables as the vocabulary picker. */
+.roshan-select-native{display:none!important}
+.roshan-select-trigger{display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.lesson-bar .roshan-select-trigger{width:auto;max-width:min(100%,25rem);border-radius:999px}
+.st-display-row .roshan-select-trigger,.reading-level-timing .roshan-select-trigger,.roshan-audio-field .roshan-select-trigger{width:100%}
+.source-recordings .roshan-select-trigger{width:auto;max-width:100%;flex:0 1 auto}
+#roshan-offline-dialog .roshan-audio-field .roshan-select-trigger{margin:0}
+@media(max-width:740px){.lesson-bar .roshan-select-trigger{width:100%;max-width:100%}}
+
 .vocabulary-set-native[hidden]{display:none!important}
 .vocabulary-picker-trigger{width:100%;max-width:560px;min-height:46px;justify-content:space-between;text-align:start;gap:1rem;border-radius:12px}
 .vocabulary-picker-trigger span:first-child{min-width:0;overflow-wrap:anywhere}
@@ -2669,7 +2678,7 @@ function renderLesson(key) {
   lastLesson = d.key; store.set('lastLesson', lastLesson);
   const aud = d.terms.filter(hasAudio).length, known = d.terms.filter(r => statusOf(r) === 'known').length;
   const pos = days.indexOf(d);
-  const select = el('select', { 'aria-label': isChimishe ? 'Choose a source group' : 'Choose a lesson', onchange: e => go('#lesson/' + encodeURIComponent(e.target.value)) });
+  const select = el('select', { id:'roshan-lesson-jump', 'aria-label': isChimishe ? 'Choose a source group' : 'Choose a lesson', onchange: e => go('#lesson/' + encodeURIComponent(e.target.value)) });
   let group = null, groupKey = null;
   for (const x of days) {
     const gk = x.isSupplement ? 'supp' : x.week;
@@ -5176,7 +5185,7 @@ labHomeCard.order = 30;
       box.append(el('span', { class: 'meta' }, 'ChiMishe source recording'));
       return box;
     }
-    const pick = el('select', { 'aria-label': 'Source recording for ' + r.canonical_term });
+    const pick = el('select', { 'data-roshan-recording-picker':'', 'aria-label': 'Source recording for ' + r.canonical_term });
     list.forEach((v, i) => {
       const label = v.label || v.voice || 'Source recording ' + (i + 1);
       const repeated = list.filter(x => (x.label || x.voice) === (v.label || v.voice)).length > 1;
@@ -6826,7 +6835,7 @@ if (App.initTutorial) App.initTutorial();
     if (!choices.some(v => v.audio_sha256 === r.audio_sha256)) choices.unshift({audio_file:r.audio_file,audio_sha256:r.audio_sha256,label:'Approved recording 1'});
     if (choices.length < 2) return null;
     const box = el('div', {class:'source-recordings'});
-    const select = el('select', {'aria-label':'Approved recording for ' + r.canonical_term});
+    const select = el('select', {'data-roshan-recording-picker':'','aria-label':'Approved recording for ' + r.canonical_term});
     choices.forEach((v,i) => select.append(el('option', {value:String(i)}, v.label || 'Approved recording ' + (i+1))));
     select.value = String(Math.max(0,choices.findIndex(v => v.audio_sha256 === r.audio_sha256)));
     select.addEventListener('change', () => {
@@ -7454,6 +7463,204 @@ if (App.initTutorial) App.initTutorial();
   A.speedReading={contentId:DATA.contentId,storageKey:KEY,legacyStorageKey:LEGACY_KEY,validate:validState,validateV2:validStateV2,validateLegacy:validLegacyState,score,
     get state(){return clone(state);},get content(){return clone(DATA);},get tutorialCanPreviewSetup(){read();return !state.activeSession&&!state.active&&!invalidSaved&&!storageError;}};
   if(A.parseRoute().view==='quiz')A.render();
+})();
+</script>
+<script id="roshan-themed-selects">
+/* In-app pickers use the same theme and top-layer layout as vocabulary sets.
+ * The original SELECTs remain authoritative for options and app handlers. */
+(() => {
+  'use strict';
+  if (typeof HTMLDialogElement==='undefined' || !('showModal' in HTMLDialogElement.prototype)) return;
+  const names='#roshan-lesson-jump,#quick-start-layout,#st-color-theme,#st-display-mode,#reading-seconds,select[data-persian-font-picker],select[data-roshan-recording-picker],select[id^="roshan-audio-scope-"]';
+  const states=new WeakMap(), root=document.documentElement;
+  let serial=0, active=null;
+  const create=(tag,attrs={},text) => {
+    const node=document.createElement(tag);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    if(text!==undefined) node.textContent=text;
+    return node;
+  };
+  const labeledText=(select,labels) => {
+    const linked=(select.getAttribute('aria-labelledby')||'').trim().split(/\s+/)
+      .filter(Boolean).map(id=>document.getElementById(id)?.textContent.trim()).filter(Boolean).join(' ');
+    return linked||select.getAttribute('aria-label')||labels.map(label=>label.textContent.trim()).filter(Boolean).join(' ')||'Choose an option';
+  };
+  const disabled=(select,option)=>select.matches(':disabled')||option.disabled||!!option.closest('optgroup[disabled]');
+  const optionKey=select=>JSON.stringify([...select.options].map(o=>[o.value,o.label,disabled(select,o),o.parentElement?.label]));
+  function sync(select) {
+    if (!select.isConnected || !select.matches(names) || select.multiple || select.size>1) return;
+    let state=states.get(select);
+    if (!state) {
+      const labels=Array.from(select.labels||[]);
+      const base=select.id||'roshan-recording-choice-'+(++serial);
+      const title=create('span',{id:base+'-display'});
+      const name=labeledText(select,labels);
+      const labelTargets=labels.map(label=>[label,label.getAttribute('for')]);
+      const nativeAttributes=['aria-hidden','tabindex'].map(key=>[key,select.getAttribute(key)]);
+      const button=create('button',{id:base+'-picker',type:'button',class:'vocabulary-picker-trigger roshan-select-trigger',
+        'aria-label':name,'aria-haspopup':'dialog','aria-expanded':'false'});
+      button.append(title,create('span',{class:'vocabulary-picker-arrow','aria-hidden':'true'},'▾'));
+      button.addEventListener('click',()=>open(state));
+      button.addEventListener('keydown',event=>{
+        if (event.altKey||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown'].includes(event.key)) return;
+        event.preventDefault();event.stopPropagation();open(state);
+      });
+      const describe=select.getAttribute('aria-describedby');
+      button.setAttribute('aria-describedby',title.id+(describe?' '+describe:''));
+      if (select.closest('.source-recordings')) title.dir='auto';
+      select.classList.add('roshan-select-native');
+      select.setAttribute('aria-hidden','true');
+      select.tabIndex=-1;
+      select.after(button);
+      for (const label of labels) label.htmlFor=button.id;
+      state={select,button,title,name,labelTargets,nativeAttributes};
+      states.set(select,state);
+      select.addEventListener('input',()=>sync(select));
+      select.addEventListener('change',()=>sync(select));
+    }
+    const current=select.selectedOptions[0]?.label||'Choose an option';
+    if (state.title.textContent!==current) state.title.textContent=current;
+    state.button.disabled=select.matches(':disabled')||select.options.length===0;
+    state.button.hidden=select.hidden;
+    if (active?.state===state && (state.button.disabled || active.optionKey!==optionKey(select))) active.close();
+  }
+  function open(state) {
+    const {select,button,name}=state;
+    if (active || button.disabled || !button.isConnected || !button.getClientRects().length) return;
+    const parent=select.closest('dialog[open]');
+    if ([...document.querySelectorAll('dialog[open]')].some(node=>node!==parent)) return;
+    const list=create('div',{class:'vocabulary-picker-list'});
+    const heading=create('h2',{id:button.id+'-heading'},name);
+    const close=create('button',{class:'sm ghost',type:'button'},'Close');
+    const header=create('header',{class:'vocabulary-picker-head'});
+    const dialog=create('dialog',{id:button.id+'-dialog',class:'vocabulary-picker-dialog roshan-select-dialog','aria-labelledby':heading.id});
+    header.append(heading,close);dialog.append(header,list);
+    const optionButtons=[];
+    const add=(group,options)=>{
+      if(!options.length)return;
+      const section=create('section',{class:'vocabulary-picker-group'});
+      if(group)section.append(create('h3',{},group));
+      const items=create('div',{class:'vocabulary-picker-options'});
+      for (const option of options) {
+        const choice=create('button',{type:'button',class:'vocabulary-picker-option','data-picker-option':String(option.index),
+          'aria-pressed':String(option.selected)},option.label);
+        choice.disabled=disabled(select,option);
+        choice.addEventListener('click',()=>{
+          if (!dialog.open || !select.isConnected || option.closest('select')!==select || disabled(select,option)) return;
+          closeNow();
+          // Make the trigger the focused control before any App.render() snapshot.
+          button.focus({preventScroll:true});
+          if (select.selectedIndex===option.index) return;
+          select.selectedIndex=option.index;
+          select.dispatchEvent(new Event('input',{bubbles:true}));
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+          queueMicrotask(restoreFocus);
+        });
+        optionButtons.push(choice);items.append(choice);
+      }
+      section.append(items);list.append(section);
+    };
+    let ungrouped=[];
+    for(const node of select.children){
+      if(node.tagName==='OPTION') ungrouped.push(node);
+      else if(node.tagName==='OPTGROUP'){
+        add('',ungrouped);ungrouped=[];
+        add(node.label,[...node.children].filter(o=>o.tagName==='OPTION'));
+      }
+    }
+    add('',ungrouped);
+    const enabled=()=>optionButtons.filter(b=>!b.disabled);
+    let typed='',typedAt=0;
+    dialog.addEventListener('keydown',event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey) return;
+      const rows=enabled(), index=rows.indexOf(document.activeElement);
+      if(!rows.length)return;
+      let next=null;
+      if(['ArrowDown','ArrowRight'].includes(event.key)) next=rows[(index+1)%rows.length];
+      if(['ArrowUp','ArrowLeft'].includes(event.key)) next=rows[index<0?rows.length-1:(index-1+rows.length)%rows.length];
+      if(event.key==='Home')next=rows[0];
+      if(event.key==='End')next=rows.at(-1);
+      if(event.key.length===1 && event.key!==' '){
+        const now=performance.now(), key=event.key.toLocaleLowerCase();
+        typed=now-typedAt<650 ? typed+key : key;
+        typedAt=now;
+        let ordered=rows.slice(index+1).concat(rows.slice(0,index+1));
+        next=ordered.find(b=>b.textContent.toLocaleLowerCase().startsWith(typed));
+        if(!next && typed.length>1 && [...typed].every(c=>c===key)){
+          typed=key;next=ordered.find(b=>b.textContent.toLocaleLowerCase().startsWith(typed));
+        }
+      }
+      if(next){event.preventDefault();event.stopPropagation();next.focus();}
+    });
+    function closeNow() {
+      if(active?.dialog===dialog)active=null;
+      button.setAttribute('aria-expanded','false');
+      button.removeAttribute('aria-controls');
+      dialog.close();
+      if(button.isConnected && button.getClientRects().length && !button.disabled)button.focus({preventScroll:true});
+    }
+    close.addEventListener('click',closeNow);
+    dialog.addEventListener('cancel',event=>{event.preventDefault();event.stopPropagation();closeNow();});
+    const outside=e=>{
+      const r=dialog.getBoundingClientRect();
+      return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);
+    };
+    let backdropDown=false;
+    dialog.addEventListener('pointerdown',e=>{backdropDown=outside(e);});
+    dialog.addEventListener('click',e=>{if(backdropDown&&outside(e))closeNow();backdropDown=false;});
+    const route=location.hash;
+    function restoreFocus(){
+      if(location.hash!==route || active || document.querySelector('dialog[open]') && !parent?.open)return;
+      const target=document.getElementById(button.id), focused=document.activeElement;
+      if(target?.getClientRects().length && !target.disabled && (focused===document.body || !focused?.isConnected || focused===button))target.focus({preventScroll:true});
+    }
+    dialog.addEventListener('close',()=>{
+      if(active?.dialog===dialog)active=null;
+      button.setAttribute('aria-expanded','false');
+      button.removeAttribute('aria-controls');
+      dialog.remove();
+      // Reading timing and some settings replace the whole view on change.
+      restoreFocus();
+    });
+    document.body.append(dialog);
+    try{
+      dialog.showModal();
+      active={dialog,state,parent,close:closeNow,optionKey:optionKey(select)};
+      button.setAttribute('aria-controls',dialog.id);
+      button.setAttribute('aria-expanded','true');
+      (enabled().find(b=>b.getAttribute('aria-pressed')==='true')||close).focus();
+    }catch(_){
+      dialog.remove();select.classList.remove('roshan-select-native');
+      for(const [key,original] of state.nativeAttributes) original===null?select.removeAttribute(key):select.setAttribute(key,original);
+      for(const [label,original] of state.labelTargets) original===null?label.removeAttribute('for'):label.setAttribute('for',original);
+      button.remove();states.delete(select);select.focus({preventScroll:true});
+    }
+  }
+  const all=()=>document.querySelectorAll(names).forEach(sync);
+  const observer=new MutationObserver(records=>{
+    const set=new Set();
+    let appearanceChanged=false;
+    for(const mutation of records){
+      const node=mutation.target;
+      if(node===root&&mutation.type==='attributes'&&mutation.attributeName?.startsWith('data-'))appearanceChanged=true;
+      const owner=node.nodeType===1?node.closest('select'):node.parentElement?.closest('select');
+      if(owner?.matches(names))set.add(owner);
+      for(const added of mutation.addedNodes){
+        if(added.nodeType!==1) continue;
+        if(added.matches(names))set.add(added);
+        for(const select of added.querySelectorAll(names))set.add(select);
+      }
+      if(mutation.type==='attributes'&&['disabled','hidden'].includes(mutation.attributeName)&&node.matches?.('fieldset,.roshan-audio-field')){
+        for(const select of node.querySelectorAll(names))set.add(select);
+      }
+    }
+    if(appearanceChanged)all();else set.forEach(sync);
+    if(active&&(!active.state.button.isConnected || !active.state.button.getClientRects().length || (active.parent&&!active.parent.open))) active.close();
+  });
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
+    attributeFilter:['selected','disabled','label','hidden','open','value']});
+  observer.observe(root,{attributes:true,attributeFilter:['data-theme','data-layout','data-persian-font']});
+  all();
 })();
 </script>
 </body>

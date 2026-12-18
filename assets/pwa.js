@@ -458,9 +458,10 @@
     const statusLine = element('p', null, 'roshan-offline-status');
     statusLine.setAttribute('role', 'status');
     const fields=['Audio collection','Week or section','Chapter or module'].map((name,i)=>{
-      const field=element('select',null,'roshan-audio-scope-'+i), lab=element('label',name);
+      const field=element('select',null,'roshan-audio-scope-'+i), lab=element('div');
+      const caption=element('label',name);caption.htmlFor=field.id;
       lab.className='roshan-audio-field';
-      lab.append(field);
+      lab.append(caption,field);
       field.addEventListener('change',()=>{
         selectionPath=selectionPath.slice(0,i);
         if(field.value) selectionPath.push(field.value);
