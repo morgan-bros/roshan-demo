@@ -245,6 +245,33 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function practiceClearance(browser,url,phone){
+  const context=await browser.newContext({...phone,viewport:{width:320,height:548},serviceWorkers:'block'});
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    await nav(p,'#practice');
+    await click(p,'[data-direction="listen"]');
+    await click(p,'#practice-start');await click(p,'#practice-reveal');
+    await visible(p,'#practice-information');
+    for(const scale of [100,200,100]){
+      await p.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
+      await p.evaluate(()=>document.fonts.ready);
+      const end=await p.evaluate(async()=>{
+        const frame=()=>new Promise(f=>requestAnimationFrame(f));
+        await frame();await frame();
+        window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});await frame();
+        const card=document.querySelector('main>.flash'),bar=document.querySelector('main>.sticky-controls');
+        const button=document.getElementById('practice-information'),b=button.getBoundingClientRect();
+        return {clear:card.getBoundingClientRect().bottom<=bar.getBoundingClientRect().top+1,
+          hit:button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};
+      });
+      assert.deepEqual(end,{clear:true,hit:true},'Practice toolbar obscures the answer at '+scale+'%');
+    }
+    assert.equal(await progress(p),'{}');
+    assert.deepEqual(errors,[]);
+    console.log('Practice answer and Information remain reachable at enlarged text sizes.');
+  }finally{await context.close();}
+}
 async function recordingNotice(browser,url,phone){
   const context=await browser.newContext({...phone,viewport:{width:320,height:548},serviceWorkers:'block'});
   try{
@@ -560,6 +587,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='clearance')await practiceClearance(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='notice')await recordingNotice(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='late')await delayedRecording(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='transfer')await transferDirections(browser,base+'?curriculum=chimishe#home');

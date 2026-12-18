@@ -312,7 +312,22 @@
     if(inline)playbackNotice.observe(status,{childList:true});
     track();
   }
+  // On small screens the fixed Practice controls can wrap as text grows.
+  // Leave room to scroll the end of the answer above the entire toolbar.
+  const practiceBar=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+    for(const {target} of entries){
+      if(target.isConnected&&target.parentElement?.id==='main')
+        target.parentElement.style.setProperty('--practice-bar-height',Math.ceil(target.getBoundingClientRect().height)+'px');
+    }
+  }):null;
+  function measurePracticeBar(){
+    practiceBar?.disconnect();
+    const bar=document.querySelector('#main > .flash ~ .sticky-controls');
+    if(bar)practiceBar?.observe(bar,{box:'border-box'});
+    else document.getElementById('main').style.removeProperty('--practice-bar-height');
+  }
   function presentation(route){
+    measurePracticeBar();
     watchRecordingNotices();
     catalogControls();
     describeProgress();
