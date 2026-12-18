@@ -81,6 +81,15 @@ async function test(browser,url,c,index){
     await page.locator('header.top').waitFor({state:'attached'});
     await page.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
     const first=await sample(page), early=await frame(page);
+    const art=await page.evaluate(()=>{
+      const startup=document.querySelector('#roshan-startup');
+      if(!startup)return null;
+      const {width,height}=startup.getBoundingClientRect();
+      const marks=[...startup.querySelectorAll('svg,.startup-rule,#roshan-startup-status')];
+      return {art:marks.length,inside:marks.every(el=>{const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=0&&b.left>=0&&b.right<=width+1&&b.bottom<=height+1;}),
+        inline:!startup.querySelector('img,video,iframe,[src],use,image,link'),motion:startup.getAnimations({subtree:true}).length};
+    });
+    assert.deepEqual(art,{art:4,inside:true,inline:true,motion:0},'startup art must fit and work without downloads or motion');
     assert.equal(await page.evaluate(()=>typeof window.App),'undefined','core loaded before first sample');
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),prefs),c.legacyColor?null:(c.main?JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}):c.broken?'invalid':null),'early rendering wrote appearance settings');
     pending.get(String(index))();pending.delete(String(index));

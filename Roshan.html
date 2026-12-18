@@ -15,9 +15,15 @@
 html{background-color:var(--bg,#061636)}
 #roshan-startup{display:none}
 html[data-roshan-starting] body > :not(#roshan-startup){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
-html[data-roshan-starting] #roshan-startup{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:.65rem;padding:1.5rem;background:var(--bg,#061636);color:var(--ink,#f7f3eb);text-align:center;font:1rem/1.5 system-ui,sans-serif}
-#roshan-startup strong{font-size:1.35rem;letter-spacing:.02em}
-#roshan-startup a{color:inherit;text-decoration:underline}
+html[data-roshan-starting] #roshan-startup{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:.38rem;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));background:var(--bg,#061636);background:radial-gradient(ellipse 250px 215px at 50% calc(50% - 62px),color-mix(in srgb,var(--accent,#ffd153) 12%,var(--bg,#061636)),transparent 100%),var(--bg,#061636);color:var(--ink,#f7f3eb);text-align:center;font:1rem/1.45 system-ui,sans-serif}
+.startup-window{height:clamp(64px,16vh,96px);width:auto;display:block;margin-block-end:.45rem;color:var(--accent,#ffd153)}
+#roshan-startup strong{font:500 clamp(2.25rem,8vw,3.25rem)/1.12 Georgia,"Times New Roman",serif;letter-spacing:.045em}
+.startup-persian{height:clamp(26px,6vh,36px);width:auto;display:block;color:var(--accent,#ffd153);margin-block:.18rem .44rem}
+.startup-rule{height:1px;width:4.25rem;background:linear-gradient(90deg,transparent,var(--accent,#ffd153),transparent);opacity:.42;margin-block:.48rem .39rem}
+#roshan-startup-status{font-size:.84rem;letter-spacing:.045em;color:var(--ink-2,var(--ink,#f7f3eb))}
+#roshan-startup a{color:inherit;text-decoration:none;border:1px solid var(--line-strong,currentColor);border-radius:999px;padding:.4rem .85rem;margin-block-start:.3rem}
+#roshan-startup a:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:3px}
+@media(max-height:340px){html[data-roshan-starting] #roshan-startup{gap:.18rem}.startup-window{height:50px;margin-block-end:.15rem}.startup-rule{margin-block:.28rem}.startup-persian{height:24px;margin-block:.1rem}}
 </style>
 <link rel="stylesheet" href="assets/pwa.css">
 <script src="assets/pwa-shared.js"></script>
@@ -1359,7 +1365,31 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
 </style>
 </head>
 <body>
-<div id="roshan-startup" role="status"><strong>Roshan</strong><span id="roshan-startup-status">Opening Roshan…</span><a id="roshan-startup-retry" href="" hidden>Try again</a></div>
+<div id="roshan-startup">
+<svg class="startup-window" viewBox="0 0 104 122" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="startup-pane" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".02"/><stop offset="1" stop-color="currentColor" stop-opacity=".26"/></linearGradient>
+    <radialGradient id="startup-sun"><stop stop-color="currentColor" stop-opacity=".4"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+    <clipPath id="startup-arch"><path d="M21 105V54Q21 37 52 14Q83 37 83 54V105Z"/></clipPath>
+  </defs>
+  <path d="M15 112V53Q15 33 52 6Q89 33 89 53V112Z" fill="none" stroke="currentColor" stroke-opacity=".36"/>
+  <path d="M21 105V54Q21 37 52 14Q83 37 83 54V105Z" fill="url(#startup-pane)" stroke="currentColor" stroke-width="1.7"/>
+  <g clip-path="url(#startup-arch)">
+    <circle cx="52" cy="79" r="32" fill="url(#startup-sun)"/>
+    <circle cx="52" cy="79" r="9" fill="currentColor" opacity=".79"/>
+    <path d="M19 91Q34 83 46 87T66 89Q77 86 85 91V108H19Z" fill="var(--bg,#061636)" stroke="currentColor" stroke-opacity=".65" stroke-width="1.1"/>
+    <path d="M18 99Q40 89 55 94T85 96M26 102H78" fill="none" stroke="currentColor" stroke-opacity=".36" stroke-width="1.05"/>
+    <path d="M52 56v9m-13-5 4 6m22-6-4 6" fill="none" stroke="currentColor" stroke-opacity=".57" stroke-linecap="round"/>
+  </g>
+  <path d="M10 112H94M30 117H74" stroke="currentColor" stroke-opacity=".67" stroke-linecap="round"/>
+</svg>
+<strong>Roshan</strong>
+<!-- Persian wordmark outlined from the bundled Noto Nastaliq (SIL OFL; fonts/notonastaliqurdu-OFL.txt). -->
+<svg class="startup-persian" viewBox="0 0 89.36 66.76" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.56 46.08Q15.72 45.2 14.88 44.46Q14.04 43.72 13.24 43.08V42.72Q13.48 42.32 13.96 41.74Q14.44 41.16 14.98 40.56Q15.52 39.96 16 39.5Q16.48 39.04 16.72 38.88H17.08Q18.92 40.04 19.56 40.82Q20.2 41.6 20.2 42.28Q20.2 42.96 19.38 43.92Q18.56 44.88 16.88 46.08ZM12.08 64.76Q9 64.76 6.74 63.48Q4.48 62.2 3.24 59.88Q2 57.56 2 54.44Q2 51.12 2.76 47.34Q3.52 43.56 5.8 38.8L6.92 39.24Q5.8 41.96 5.24 44.3Q4.68 46.64 4.68 48.6Q4.68 51.24 5.48 53Q6.28 54.76 7.62 55.76Q8.96 56.76 10.64 57.18Q12.32 57.6 14.04 57.6Q16.96 57.6 19.4 56.62Q21.84 55.64 23.72 53.78Q25.6 51.92 26.76 49.28Q28.16 46.08 28.6 42.32Q29.04 38.56 29.04 33.4L29.68 33.2Q31.08 33.44 32.2 33.44Q32.72 33.44 33.04 33.88Q33.36 34.32 33.36 35Q33.36 36.36 32.54 37.02Q31.72 37.68 30.88 37.68H30.68Q30.6 41.28 29.9 44.76Q29.2 48.24 27.98 51.36Q26.76 54.48 25.06 57.04Q23.36 59.6 21.24 61.36Q19.16 63.04 16.9 63.9Q14.64 64.76 12.08 64.76ZM42.4 15.64Q41.84 15.04 41.26 14.54Q40.68 14.04 40.14 13.56Q39.6 13.08 39.08 12.68V12.32Q39.36 11.92 39.84 11.34Q40.32 10.76 40.86 10.16Q41.4 9.56 41.86 9.1Q42.32 8.64 42.56 8.48H42.92Q43.96 9.12 44.62 9.66Q45.28 10.2 45.64 10.72Q46.32 9.88 47.2 8.94Q48.08 8 48.48 7.76H48.8Q50.4 8.76 51.18 9.54Q51.96 10.32 51.96 11.12Q51.96 11.88 51.16 12.82Q50.36 13.76 48.76 14.92H48.4Q47.72 14.24 47.08 13.66Q46.44 13.08 45.88 12.6Q45.24 13.88 42.76 15.64ZM45.16 8.68Q44.84 8.32 44.14 7.68Q43.44 7.04 42.82 6.5Q42.2 5.96 42.04 5.84V5.52Q42.64 4.68 43.34 3.92Q44.04 3.16 44.64 2.62Q45.24 2.08 45.4 2H45.68Q47.28 3.12 47.96 3.78Q48.64 4.44 48.64 5.04Q48.64 5.68 47.9 6.52Q47.16 7.36 45.52 8.68ZM30.84 37.72Q30.44 37.72 30.06 37.3Q29.68 36.88 29.68 36.16Q29.68 34.92 30.46 34.2Q31.24 33.48 32.16 33.48Q33.32 33.48 34.72 32.86Q36.12 32.24 37.48 30.64Q37.72 30.36 37.84 30.18Q37.96 30 38.26 29.56Q38.56 29.12 39.24 28.12Q39.56 27.64 40.02 27.38Q40.48 27.12 41.04 27.12Q41.48 27.12 42.4 27.52Q42.84 27.68 43.26 27.82Q43.68 27.96 44.12 27.96Q45.32 27.96 46.06 27.22Q46.8 26.48 47.8 24.76L48.2 24.64Q48.64 24.88 49.1 25Q49.56 25.12 50.08 25.12Q51.04 25.12 51.7 24.2Q52.36 23.28 52.88 21.64L54.04 21.88Q53.48 24.36 52.62 26.06Q51.76 27.76 50.64 28.62Q49.52 29.48 48.12 29.48Q47.76 29.48 47.42 29.42Q47.08 29.36 46.68 29.28Q45.8 30.72 44.82 31.46Q43.84 32.2 42.76 32.2Q41.64 32.2 40.8 31.72Q39.96 31.24 39.64 31.24Q39.24 31.24 38.44 32.32Q37.48 33.68 36.72 34.6Q35.96 35.52 35.4 35.96Q34.24 36.96 33.18 37.34Q32.12 37.72 30.84 37.72ZM57.32 53.84 57.16 52.96Q58.88 51.92 60.42 50.84Q61.96 49.76 63.28 48.72Q65.44 46.96 66.74 45.46Q68.04 43.96 68.04 43.08Q68.04 42.96 68.04 42.88Q68.04 42.8 67.96 42.76Q67.28 43.24 66.62 43.46Q65.96 43.68 65.28 43.68Q64.36 43.68 63.56 43.28Q62.76 42.88 62.28 42.18Q61.8 41.48 61.8 40.64Q61.8 39.96 62 39.22Q62.2 38.48 62.6 37.68L63.92 35.04Q64.88 33.16 66.64 33.16Q67.8 33.16 68.58 33.9Q69.36 34.64 69.76 36.12Q70.16 37.6 70.16 39.84Q70.16 40.96 69.98 42.26Q69.8 43.56 69.36 44.96Q68.92 46.36 68.2 47.72Q67.48 49.08 66.44 50.32Q66 50.6 65.02 51.06Q64.04 51.52 62.76 52.02Q61.48 52.52 60.06 53Q58.64 53.48 57.32 53.84ZM71.52 52.6 71.36 51.68Q72.36 51.12 73.6 50.24Q74.84 49.36 76.12 48.32Q77.4 47.28 78.6 46.24Q79.8 45.2 80.72 44.28Q81.64 43.36 82.16 42.76Q82.64 42.2 83.14 41.3Q83.64 40.4 84.16 39.26Q84.68 38.12 85.18 36.84Q85.68 35.56 86.16 34.28L87.36 34.48Q86.6 37.64 85.74 40.2Q84.88 42.76 83.98 44.7Q83.08 46.64 82.16 47.98Q81.24 49.32 80.36 50Q79.92 50.24 79.3 50.48Q78.68 50.72 77.9 50.96Q77.12 51.2 76.14 51.46Q75.16 51.72 74 52Q72.84 52.28 71.52 52.6Z"/></svg>
+<div class="startup-rule" aria-hidden="true"></div>
+<span id="roshan-startup-status" role="status">Opening Roshan…</span>
+<a id="roshan-startup-retry" href="" hidden>Try again</a>
+</div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="top-inner">
