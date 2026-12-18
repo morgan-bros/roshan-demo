@@ -210,9 +210,36 @@
   App.audio.addEventListener('error',()=>{
     if(App.audio.error)App.stopAudio();
   });
+  function readingBackupTip(){
+    const hint=document.querySelector('.reading-storage-note > p.meta');
+    if(hint?.textContent.includes('vocabulary backup in More'))
+      hint.textContent=hint.textContent.replace('vocabulary backup in More','vocabulary backup in Settings');
+  }
+  // Reading can replace its own setup after a level change without an app render.
+  // Watch only direct children, and only for the lifetime of that route.
+  const readingSetup=new MutationObserver(readingBackupTip);
+  function settingsDirections(){
+    readingSetup.disconnect();
+    if(location.hash==='#quiz/reading'){
+      readingBackupTip();
+      readingSetup.observe(document.getElementById('main'),{childList:true});
+    }
+    for(const step of document.querySelectorAll('.st-transfer-guide li')){
+      if(/open More/i.test(step.textContent))step.textContent=step.textContent
+        .replace('Open More.','Open Settings and find Move progress to another device. On small screens, open Menu first.')
+        .replace('open More and choose Import a backup','open Settings and choose Import a backup');
+    }
+    if(document.getElementById('source-audio-search')){
+      const back=document.querySelector('#main .view-title button');
+      if(back?.textContent==='Back to More')back.textContent='Back to Settings';
+      document.querySelector('[data-nav="more"]')?.removeAttribute('aria-current');
+      document.querySelector('[data-nav="settings"]')?.setAttribute('aria-current','page');
+    }
+  }
   function presentation(route){
     catalogControls();
     describeProgress();
+    settingsDirections();
     describePracticeCard();
     document.title='Roshan';document.getElementById('brand-title').textContent='Roshan';
     document.querySelector('.mark').innerHTML=icon;

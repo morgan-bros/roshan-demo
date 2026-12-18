@@ -245,6 +245,32 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function transferDirections(browser,url){
+  const context=await blankContext(browser);
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    await click(p,'[data-nav="settings"]');
+    await click(p,'.st-transfer-guide summary');
+    await visible(p,'#tx-export');await visible(p,'#tx-import-file');
+    const guide=await p.locator('.st-transfer-guide').innerText();
+    assert.match(guide,/Open Settings.*Move progress to another device/);
+    assert.match(guide,/open Settings and choose Import a backup/);
+    assert.doesNotMatch(guide,/open More/i);
+    await p.getByRole('button',{name:/Browse additional source recordings/}).click();
+    await visible(p,'#source-audio-search');
+    assert.equal(await p.locator('[data-nav][aria-current="page"]').getAttribute('data-nav'),'settings');
+    await p.getByRole('button',{name:'Back to Settings',exact:true}).click();
+    await waitHash(p,'#settings');await visible(p,'#tx-export');
+    await click(p,'[data-nav="reading"]');
+    for(const level of [null,3]){
+      if(level)await click(p,'#reading-level-'+level);
+      await click(p,'.reading-storage-note summary');
+      assert.match(await p.locator('.reading-storage-note p.meta').first().innerText(),/vocabulary backup in Settings/);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Settings, Reading and additional recordings point to the real transfer controls');
+  }finally{await context.close();}
+}
 async function retryRecording(browser,url){
   const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
   try{
@@ -461,6 +487,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='transfer')await transferDirections(browser,base+'?curriculum=chimishe#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='replay')await retryRecording(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='counts')await progressLabels(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='card')await practiceCard(browser,base+'#home');
