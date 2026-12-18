@@ -663,6 +663,28 @@ main:has(.study-question,.study-intro){padding-top:12px;padding-bottom:12px}
 #information-panel [lang="fa"]{font-family:var(--fa)}
 
 </style>
+<style id="vocabulary-picker-style">
+.vocabulary-set-native[hidden]{display:none!important}
+.vocabulary-picker-trigger{width:100%;max-width:560px;min-height:46px;justify-content:space-between;text-align:start;gap:1rem;border-radius:12px}
+.vocabulary-picker-trigger span:first-child{min-width:0;overflow-wrap:anywhere}
+.vocabulary-picker-trigger .vocabulary-picker-arrow{font-size:.82rem;color:var(--ink-2)}
+html:has(.vocabulary-picker-dialog[open]){overflow:hidden;overscroll-behavior:none}
+.vocabulary-picker-dialog{inset:0;margin:auto;width:min(36rem,calc(100% - 1rem));max-width:none;max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);box-sizing:border-box;padding:0;overflow:hidden;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 16px 54px #0007}
+.vocabulary-picker-dialog[open]{display:flex;flex-direction:column}
+.vocabulary-picker-dialog::backdrop{background:#0009}
+.vocabulary-picker-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex:none;padding:.65rem .75rem;border-bottom:1px solid var(--line)}
+.vocabulary-picker-head h2{margin:0;font-size:clamp(1.02rem,4.6vw,1.3rem)}
+.vocabulary-picker-head button{min-height:44px;flex:none}
+.vocabulary-picker-list{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:.65rem .75rem .9rem}
+.vocabulary-picker-group{display:grid;gap:.42rem;padding:.45rem 0 .75rem}
+.vocabulary-picker-group+.vocabulary-picker-group{border-top:1px solid var(--line)}
+.vocabulary-picker-group h3{font-size:1rem;margin:0;color:var(--ink)}
+.vocabulary-picker-options{display:flex;flex-wrap:wrap;gap:.35rem}
+.vocabulary-picker-option{min-height:44px;min-width:0;max-width:100%;padding:.42rem .72rem;text-align:start;white-space:normal;overflow-wrap:anywhere;flex:0 1 auto}
+.vocabulary-picker-option.whole-group{justify-self:start;background:var(--surface-2);border-color:var(--line-strong)}
+.vocabulary-picker-option[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.vocabulary-picker-option[aria-pressed=true]:hover:enabled{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);filter:brightness(1.08)}
+</style>
 <style id="study-keyboard-style">
 /* Inline hints add no extra control rows to the approved compact Study layout. */
 .study-shortcut{font-family:inherit;font-weight:600;font-size:.7em;line-height:1.15;display:inline-block;margin-inline-start:.4em;padding:2px 4px;border:1px solid currentColor;border-radius:4px;background:transparent;color:inherit;opacity:.7;white-space:nowrap;vertical-align:middle}
@@ -2394,11 +2416,14 @@ function render(options) {
     const requested = focusVocabularySet;
     focusVocabularySet = null;
     if (route.view === requested && !route.arg) {
-      const set = document.getElementById(vocabularySetId(requested));
-      if (set) {
-        set.focus({preventScroll:true});
-        set.scrollIntoView({block:'nearest',behavior:'instant'});
-      }
+      const id = vocabularySetId(requested);
+      queueMicrotask(()=>{
+        const set = document.getElementById(id+'-picker') || document.getElementById(id);
+        if (set) {
+          set.focus({preventScroll:true});
+          set.scrollIntoView({block:'nearest',behavior:'instant'});
+        }
+      });
     }
   }
 }
@@ -2411,7 +2436,7 @@ function openVocabularySetup(mode) {
   go('#' + mode);
 }
 function vocabularySetOptions(select, scopes, value) {
-  const quick = el('optgroup', {label:'Common sets'});
+  const quick = el('optgroup', {label:'Study shortcuts'});
   const groups = new Map();
   for (const item of scopes) {
     if (!item.group) quick.append(el('option',{value:item.id,disabled:item.disabled},item.label));
@@ -2422,12 +2447,114 @@ function vocabularySetOptions(select, scopes, value) {
   }
   select.replaceChildren(quick,...groups.values());
   select.value=value;
+  syncVocabularyPicker(select, scopes, value);
+}
+// Keep the exact picker preference separate from the legacy scope field. Older
+// builds can still validate/import backed-up preferences, and session queues
+// already persist the exact words, title, and progress independently.
+const vocabularyWholeScopeId = group => 'week:' + encodeURIComponent(String(group));
+const vocabularyExactScopeKey = mode => 'vocabularyExactScope:' + mode;
+const vocabularyStoredScope = id => id.startsWith('week:') ? 'week' : id;
+const vocabularyScopeDelta = (mode,id) => ({[vocabularyExactScopeKey(mode)]:id.startsWith('week:') ? id : null});
+let vocabularyScopesCache;
+const vocabularyPickerUI = new WeakMap();
+function syncVocabularyPicker(select, scopes, value) {
+  if (typeof HTMLDialogElement==='undefined' || !('showModal' in HTMLDialogElement.prototype)) return;
+  const displayRows = scopes.filter(row => !row.legacy || row.id === value && !row.aliasFor);
+  const selected = scopes.find(row => row.id === value);
+  const active = selected?.aliasFor || value;
+  const canon = displayRows.find(row => row.id === active) || selected;
+  let state = vocabularyPickerUI.get(select);
+  if (!state) {
+    const title = el('span',{id:select.id+'-display'});
+    const label = el('button',{type:'button',id:select.id+'-picker',class:'vocabulary-picker-trigger',
+      'aria-haspopup':'dialog','aria-label':'Vocabulary set','aria-describedby':title.id,
+      onclick:()=>openVocabularyPicker(select)},title,el('span',{class:'vocabulary-picker-arrow','aria-hidden':'true'},'▾'));
+    state = {button:label,title,rows:[],active:''};
+    vocabularyPickerUI.set(select,state);
+    select.hidden = true;
+    select.classList.add('vocabulary-set-native');
+    // The callers append the backing select after drawing its first set of choices.
+    queueMicrotask(()=>{
+      if (!select.isConnected || label.isConnected) return;
+      select.after(label);
+      for (const fieldLabel of select.labels || []) fieldLabel.htmlFor = label.id;
+    });
+  }
+  state.rows=displayRows;
+  state.active=active;
+  state.title.textContent=canon?.wholeGroup ? canon.group+' · '+canon.label : canon?.title || canon?.label || 'Choose a set';
+}
+function openVocabularyPicker(select) {
+  const state=vocabularyPickerUI.get(select);
+  if (!state || document.querySelector('dialog[open]')) return;
+  const list=el('div',{class:'vocabulary-picker-list'});
+  const close=el('button',{type:'button',class:'sm ghost',onclick:()=>dialog.close()},'Close');
+  const dialog=el('dialog',{class:'vocabulary-picker-dialog','aria-labelledby':select.id+'-dialog-title'},
+    el('header',{class:'vocabulary-picker-head'},el('h2',{id:select.id+'-dialog-title'},'Vocabulary set'),close),list);
+  const sections=new Map();
+  for(const row of state.rows){
+    const heading=row.group || 'Study shortcuts';
+    if(!sections.has(heading)){
+      const options=el('div',{class:'vocabulary-picker-options'});
+      const section=el('section',{class:'vocabulary-picker-group'},el('h3',{},heading),options);
+      sections.set(heading,{section,options});
+      list.append(section);
+    }
+    const {section,options}=sections.get(heading);
+    const pill=el('button',{type:'button',class:'vocabulary-picker-option'+(row.wholeGroup?' whole-group':''),
+      disabled:!!row.disabled,'aria-pressed':String(row.id===state.active),dataset:{vocabularyScope:row.id},
+      ...(row.wholeGroup?{'aria-label':heading+' · '+row.label}:{}),onclick:()=>{
+        dialog.close();
+        if (!select.isConnected || select.value===row.id) return;
+        state.button.focus({preventScroll:true});
+        select.value=row.id;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      }},row.label);
+    if(row.wholeGroup) section.insertBefore(pill,options);
+    else options.append(pill);
+  }
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    if (state.button.isConnected) state.button.focus({preventScroll:true});
+  });
+  dialog.addEventListener('click',event=>{
+    if(event.target!==dialog) return;
+    const box=dialog.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom) dialog.close();
+  });
+  main.append(dialog);
+  dialog.showModal();
+  close.focus({preventScroll:true});
 }
 function vocabularyLessonScopes() {
-  return days.filter(d => d.terms.length).map(d => ({
-    id:'lesson:' + d.key, label:dayTitle(d), group:weekName(d.week),
-    terms:d.terms, title:weekName(d.week) + ' · ' + dayTitle(d), dayKey:d.key
-  }));
+  if (vocabularyScopesCache) return vocabularyScopesCache;
+  const groups = new Map();
+  for (const d of days) {
+    if (!d.terms.length) continue;
+    if (!groups.has(d.week)) groups.set(d.week, []);
+    groups.get(d.week).push(d);
+  }
+  const scopes = [];
+  for (const [groupKey, members] of groups) {
+    const group = weekName(groupKey);
+    const terms = uniqueTerms(members.filter(d=>!d.isSupplement).flatMap(d=>d.terms));
+    if (terms.length) scopes.push({id:vocabularyWholeScopeId(groupKey),label:isChimishe?'Whole section':'Whole week',
+      group,wholeGroup:true,terms,title:group,dayKey:null});
+    for (const d of members) scopes.push({id:'lesson:' + d.key,label:dayTitle(d),group,
+      terms:d.terms,title:group+' · '+dayTitle(d),dayKey:d.key});
+  }
+  return vocabularyScopesCache = scopes;
+}
+function vocabularyLegacyScope(id, day) {
+  const aliasFor = id === 'day' ? 'lesson:' + day?.key : vocabularyWholeScopeId(day?.week);
+  return { legacy:true, aliasFor:vocabularyLessonScopes().some(s=>s.id===aliasFor) ? aliasFor : null };
+}
+function vocabularyEffectiveScope(mode, saved, scopes) {
+  const lastExact = saved === 'week' && store.get(vocabularyExactScopeKey(mode),null);
+  if (lastExact && scopes.some(s=>s.wholeGroup && s.id===lastExact)) return lastExact;
+  const row = scopes.find(s=>s.id===saved) || scopes.find(s=>s.id==='day');
+  return row?.aliasFor || row?.id || scopes[0]?.id;
 }
 function vocabularyChangeButton(mode, onclick = () => openVocabularySetup(mode)) {
   return el('button',{id:mode + '-change-set',type:'button',class:'sm vocabulary-change-set',onclick},'Change set');
@@ -2461,6 +2588,7 @@ function confirmVocabularyReplacement(mode, priorTitle, start) {
   main.append(dialog); dialog.showModal(); cancel.focus({preventScroll:true});
 }
 Object.assign(App,{vocabularySetId,openVocabularySetup,vocabularySetOptions,vocabularyLessonScopes,
+  vocabularyStoredScope,vocabularyScopeDelta,vocabularyLegacyScope,vocabularyEffectiveScope,
   vocabularyChangeButton,vocabularySessionHeader,vocabularyResumeCard,confirmVocabularyReplacement});
 
 /* ---------- home ---------- */
@@ -2621,20 +2749,25 @@ function renderSetup() {
   const lastDay = (lastLesson && dayByKey.get(lastLesson)) || latestDay;
   const weekTerms = uniqueTerms(days.filter(x => x.week === lastDay.week && !x.isSupplement).flatMap(x => x.terms));
   const pile = reviewPile(), due = dueTerms();
-  let scope = store.get('scope', 'day');
   const scopes = [
     { id: 'due', label: 'Due today', count: due.length, terms: due, title: 'Due today' },
-    { id: 'day', label: dayTitle(lastDay), count: lastDay.terms.length, terms: lastDay.terms, title: weekName(lastDay.week) + ' · ' + dayTitle(lastDay), dayKey: lastDay.key },
-    { id: 'week', label: weekName(lastDay.week), count: weekTerms.length, terms: weekTerms, title: weekName(lastDay.week) },
+    { id: 'day', label: 'Current lesson', terms: lastDay.terms, title: weekName(lastDay.week) + ' · ' + dayTitle(lastDay), dayKey: lastDay.key, ...vocabularyLegacyScope('day',lastDay) },
+    { id: 'week', label: isChimishe?'Current section':'Current week', terms: weekTerms, title: weekName(lastDay.week), ...vocabularyLegacyScope('week',lastDay) },
     { id: 'review', label: 'Review pile', count: pile.length, terms: pile, title: 'Review pile' },
     { id: 'audio', label: 'All with recordings', count: all.filter(hasAudio).length, terms: all.filter(hasAudio), title: 'Words with recordings' },
     { id: 'all', label: (isChimishe ? 'Whole curriculum' : 'Whole course'), terms: all, title: (isChimishe ? 'Whole curriculum' : 'Whole course') },
     ...vocabularyLessonScopes(),
   ];
-  if (!scopes.some(s => s.id === scope)) scope = 'day';
+  let scope = vocabularyEffectiveScope('practice',store.get('scope','day'),scopes);
   const unfinished = session && !session.finished && session.pos < session.queue.length;
   const card = el('section', { class: 'card setup vocabulary-setup' });
-  const set = el('select',{id:'practice-set','aria-describedby':'practice-set-count',onchange:()=>{scope=set.value;store.set('scope',scope);draw();}});
+  const set = el('select',{id:'practice-set','aria-describedby':'practice-set-count',onchange:()=>{
+    const id=set.value;
+    const saved=store.transaction({scope:vocabularyStoredScope(id),...vocabularyScopeDelta('practice',id)});
+    if (saved.ok) scope=id;
+    else toast('Practice set could not be saved.');
+    draw();
+  }});
   const countStatus = el('p',{id:'practice-set-count',class:'meta',role:'status'});
   const dirChips = el('div', { class: 'choices', role: 'group', 'aria-label': 'Direction' });
   const start = el('button',{id:'practice-start',type:'button',class:'primary',onclick:()=>{
@@ -2969,8 +3102,8 @@ function renderSetup() {
   const lastDay = (App.lastLesson && App.dayByKey.get(App.lastLesson)) || App.latestDay;
   const weekTerms = App.uniqueTerms(App.days.filter(x => x.week === lastDay.week && !x.isSupplement).flatMap(x => x.terms));
   const scopes = [
-    { id:'day',label:'Current '+(isChimishe?'group':'lesson')+' · '+dayTitle(lastDay),terms:lastDay.terms,title:weekName(lastDay.week)+' · '+dayTitle(lastDay),dayKey:lastDay.key },
-    { id:'week',label:weekName(lastDay.week),terms:weekTerms,title:weekName(lastDay.week) },
+    { id:'day',label:'Current '+(isChimishe?'group':'lesson'),terms:lastDay.terms,title:weekName(lastDay.week)+' · '+dayTitle(lastDay),dayKey:lastDay.key,...App.vocabularyLegacyScope('day',lastDay) },
+    { id:'week',label:isChimishe?'Current section':'Current week',terms:weekTerms,title:weekName(lastDay.week),...App.vocabularyLegacyScope('week',lastDay) },
     { id:'due',label:'Due today',terms:App.dueTerms(),title:'Due today' },
     { id:'review',label:'Review pile',terms:App.reviewPile(),title:'Review pile' },
     { id:'audio',label:'All with recordings',terms:App.all.filter(hasAudio),title:'Words with recordings' },
@@ -2978,24 +3111,30 @@ function renderSetup() {
     ...App.vocabularyLessonScopes(),
   ];
   const p = prefsGet();
-  if (!scopes.some(s=>s.id===p.scope)) p.scope='day';
-  const set = el('select',{id:'quiz-set','aria-describedby':'quiz-set-count',onchange:()=>{p.scope=set.value;prefsSet(p);draw();}});
+  let scope = App.vocabularyEffectiveScope('quiz',p.scope,scopes);
+  const set = el('select',{id:'quiz-set','aria-describedby':'quiz-set-count',onchange:()=>{
+    const id=set.value, next={...p,scope:App.vocabularyStoredScope(id)};
+    const saved=App.store.transaction({quizPrefs:next,...App.vocabularyScopeDelta('quiz',id)});
+    if (saved.ok) { p.scope=next.scope; scope=id; }
+    else App.toast('Quiz set could not be saved.');
+    draw();
+  }});
   const status = el('p',{id:'quiz-set-count',class:'meta',role:'status'});
   const dirChips = el('div',{class:'choices',role:'group','aria-label':'Direction'});
   const lenChips = el('div',{class:'choices',role:'group','aria-label':'Length'});
   const start = el('button',{type:'button',id:'quiz-start',class:'primary quiz-start',onclick:()=>{
-    const s=scopes.find(x=>x.id===p.scope);
+    const s=scopes.find(x=>x.id===scope);
     if (s) startQuiz({title:s.title,terms:s.terms,dayKey:s.dayKey,dir:p.dir,len:p.len,scope:s.id});
   }},resumable?'Start new quiz':'Start quiz');
   const count = s => p.dir==='listen' ? s.terms.filter(hasAudio).length : s.terms.length;
   const draw = () => {
     App.vocabularySetOptions(set,scopes.map(s=>{
       const total=count(s);
-      return {...s,label:s.label+' ('+n(total)+')',disabled:!total && s.id!==p.scope};
-    }),p.scope);
+      return {...s,label:s.label+' ('+n(total)+')',disabled:!total && s.id!==scope};
+    }),scope);
     for (const b of dirChips.children) b.setAttribute('aria-pressed',String(b.dataset.direction===p.dir));
     for (const b of lenChips.children) b.setAttribute('aria-pressed',String(Number(b.dataset.length)===p.len));
-    const chosen = scopes.find(s=>s.id===p.scope);
+    const chosen = scopes.find(s=>s.id===scope);
     const total = chosen ? count(chosen) : 0;
     start.disabled=!total;
     status.textContent=total ? plural(Math.min(total,p.len || total),'question','questions')+' from '+chosen.title+'.' :
@@ -5135,7 +5274,7 @@ labHomeCard.order = 30;
     skip.hidden = step === 2;
     if (step === 0) {
       modeNote = el('p', {});
-      directions.append(modeNote, el('p',{},'Choose the 19-week WLC course or ChiMiShe. Each curriculum keeps its own progress. Open Lessons to browse, or pick any lesson or source group directly in Study, Practice or Quiz.'));
+      directions.append(modeNote, el('p',{},'Choose the 19-week WLC course or ChiMiShe. Each curriculum keeps its own progress. In Study, Practice, or Quiz, open Vocabulary set to choose a whole week, a whole ChiMiShe section, or a single lesson.'));
     } else if (step === 1) {
       const sample = el('div', {class:'quick-start-options', role:'group','aria-label':'Sample answer options'});
       for (const value of ['Book','Road','Water','Window']) sample.append(
@@ -6048,12 +6187,12 @@ labHomeCard.order = 30;
     if (s && audioCurrent(audioToken(s))) audioStatus('Audio could not be opened. Select Play / replay recording to try again.');
   });
   function writable() { return !A.tutorialActive && (!A.sync || A.sync.checkWritable()); }
-  function commit(next) {
+  function commit(next, extra = {}) {
     if (!writable()) return false;
     if (invalidSaved) { A.toast('The saved Study state needs recovery. Keep a copy of browser data before starting a new Study pass.'); return false; }
     next.updated = Date.now();
     if (!validate(next)) throw new Error('Study transition failed validation.');
-    const result = A.store.transaction({ study: next });
+    const result = A.store.transaction({ study: next, ...extra });
     if (!result.ok) { A.toast('Study could not be saved. Your previous Study position was kept.'); return false; }
     state = next; return true;
   }
@@ -6110,6 +6249,10 @@ labHomeCard.order = 30;
   function selectedSet(scope) {
     const day = (A.lastLesson && A.dayByKey.get(A.lastLesson)) || A.latestDay;
     if (scope.startsWith('source:')) { const src = A.sourceIndex?.getSource(scope.slice(7)); return { title: src?.title || 'Unavailable source', keys: A.uniqueTerms(src?.terms || []).map(r => r.key), dayKey: null }; }
+    if (scope.startsWith('week:')) {
+      const group=A.vocabularyLessonScopes().find(s=>s.wholeGroup && s.id===scope);
+      return {title:group?.title || 'Unavailable set',keys:(group?.terms || []).map(r=>r.key),dayKey:null};
+    }
     if (scope.startsWith('lesson:')) { const d = A.dayByKey.get(scope.slice(7)); return { title: d ? A.weekName(d.week) + ' · ' + A.dayTitle(d) : 'Unavailable lesson', keys: (d?.terms || []).map(r => r.key), dayKey: d?.key || null }; }
     let rows = [], title = '', dayKey = null;
     if (scope === 'day') { rows = day?.terms || []; title = day ? A.weekName(day.week) + ' · ' + A.dayTitle(day) : 'Current lesson'; dayKey = day?.key || null; }
@@ -6220,7 +6363,14 @@ labHomeCard.order = 30;
     if (commit(v)) A.render({ navigation: true });
   }
   function setup() {
-    const root = A.$('#main'), p = state.prefs, selected = selectedSet(p.scope), keys = selected.keys.slice(0, p.batch || undefined), count = keys.length * modesOf(p.format).length;
+    const root = A.$('#main'), p = state.prefs, day = (A.lastLesson && A.dayByKey.get(A.lastLesson)) || A.latestDay;
+    const scopes = [{id:'day',label:A.isChimishe?'Current source group':'Current lesson',...A.vocabularyLegacyScope('day',day)},
+      {id:'week',label:A.isChimishe?'Current section':'Current week',...A.vocabularyLegacyScope('week',day)},
+      {id:'due',label:'Due today'},{id:'review',label:'Review pile'},{id:'all',label:'Whole curriculum'},
+      ...A.vocabularyLessonScopes().map(s=>({...s,count:s.terms.length,label:s.label+' ('+n(s.terms.length)+')'}))];
+    if (p.scope.startsWith('source:') && !scopes.some(x=>x.id===p.scope)) scopes.unshift({id:p.scope,label:selectedSet(p.scope).title});
+    const scope = A.vocabularyEffectiveScope('study',p.scope,scopes);
+    const selected = selectedSet(scope), keys = selected.keys.slice(0, p.batch || undefined), count = keys.length * modesOf(p.format).length;
     root.append(el('div',{class:'view-title'},el('div',{},el('p',{class:'eyebrow'},'Guided Study'),el('h1',{},'Study'),el('p',{class:'meta'},'Meet unfamiliar terms before answering questions.'))));
     if (invalidSaved) root.append(el('section', { class: 'card setup', role: 'alert' }, el('h2', {}, 'Saved Study state needs recovery'), el('p', {}, 'Its data is kept in browser storage. Other Roshan progress is available. Starting Study is blocked so this saved state is not overwritten.')));
     if (state.pass) {
@@ -6234,15 +6384,15 @@ labHomeCard.order = 30;
       if (s) card.append(btn('study-results', s.phase === 'done' ? 'View batch results' : 'View paused batch', () => A.go(s.phase === 'done' ? '#study/go' : '#study/paused')));
       card.append(btn('study-discard', 'Discard saved pass', () => openConfirmation({ kind: 'discard' }, 'study-discard'))); root.append(card);
     }
-    const set = el('select',{id:'study-set','aria-describedby':'study-preview',onchange:guard(e=>updatePrefs({scope:e.target.value}))});
-    const scopes = [{id:'day',label:A.isChimishe?'Current source group':'Current lesson'},{id:'week',label:A.isChimishe?'Current section':'Current week'},
-      {id:'due',label:'Due today'},{id:'review',label:'Review pile'},{id:'all',label:'Whole curriculum'},...A.vocabularyLessonScopes()];
-    if (!scopes.some(x=>x.id===p.scope)) scopes.unshift({id:p.scope,label:selected.title});
-    A.vocabularySetOptions(set,scopes,p.scope);
+    const set = el('select',{id:'study-set','aria-describedby':'study-preview',onchange:guard(e=>{
+      const id=e.target.value;
+      updatePrefs({scope:A.vocabularyStoredScope(id)},A.vocabularyScopeDelta('study',id));
+    })});
+    A.vocabularySetOptions(set,scopes,scope);
     const formats = el('div', { class: 'choices', role: 'group', 'aria-label': 'Study format' }, ['mixed', ...MODES].map(m => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(p.format === m), dataset: { studyFormat: m }, onclick: guard(() => updatePrefs({ format: m })) }, LABELS[m])));
     const batches = el('div', { class: 'choices', role: 'group', 'aria-label': 'Study batch size' }, BATCHES.map(b => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(p.batch === b), dataset: { studyBatch: String(b) }, onclick: guard(() => updatePrefs({ batch: b })) }, b || 'All')));
     const revisit = el('input', { type: 'checkbox', id: 'study-revisit', checked: p.revisit, onchange: guard(e => updatePrefs({ revisit: e.target.checked })) });
-    const start = btn('study-start', state.pass ? 'Start new pass' : 'Start Study', () => startPass(selected.keys, selected.title, p.scope, selected.dayKey), 'primary'); start.disabled = !keys.length || invalidSaved;
+    const start = btn('study-start', state.pass ? 'Start new pass' : 'Start Study', () => startPass(selected.keys, selected.title, scope, selected.dayKey), 'primary'); start.disabled = !keys.length || invalidSaved;
     root.append(el('section',{class:'card setup study-setup vocabulary-setup'},el('h2',{},state.pass?'New Study session':'Choose what to study'),
       el('label',{class:'setup-h',for:'study-set'},'Vocabulary set'),set,
       el('p',{id:'study-preview',class:'study-preview',role:'status'},selected.title+' · '+n(keys.length)+' terms and '+n(count)+' questions in the first batch · '+n(selected.keys.length)+' terms total'),
@@ -6258,7 +6408,7 @@ labHomeCard.order = 30;
     if (notice) root.append(el('section', { class: 'card setup', role: 'alert' }, el('p', {}, notice)));
     confirmation(root);
   }
-  function updatePrefs(patch) { const v = clone(state); Object.assign(v.prefs, patch); if (commit(v)) { notice = ''; confirm = null; A.render(); } }
+  function updatePrefs(patch, extra) { const v = clone(state); Object.assign(v.prefs, patch); if (commit(v, extra)) { notice = ''; confirm = null; A.render(); } }
   function audioSettings() {
     const box = el('div', { class: 'study-audio-settings' });
     for (const [key, label] of [['autoplay', 'Automatically play introductions and listening questions'], ['feedbackAudio', 'Replay the target recording after an answer']]) {
@@ -6447,7 +6597,7 @@ labHomeCard.order = 30;
   };
   (A.resumeOptions ||= {}).study = () => state.session && state.session.phase!=='done'
     ? {label:'Continue Study batch',hash:'#study-continue'} : null;
-  A.startStudy = ({ scope = 'day' } = {}) => { const v = clone(state); v.prefs.scope = scope; if (commit(v)) { notice = ''; confirm = null; A.go('#study'); } };
+  A.startStudy = ({ scope = 'day' } = {}) => { const v = clone(state); v.prefs.scope = A.vocabularyStoredScope(scope); if (commit(v,A.vocabularyScopeDelta('study',scope))) { notice = ''; confirm = null; A.go('#study'); } };
   A.onRestore.push(keys => { if (!keys.includes('study')) return; cancelAuto(); epoch++; confirm = null; notice = ''; const saved = normalizeSaved(A.store.get('study', null)); invalidSaved = !!saved && !validate(saved); state = saved && !invalidSaved ? saved : blank(); });
   A.onRender.push(route => {
     if (route.view !== 'study') { cancelAuto(); epoch++; confirm = null; }

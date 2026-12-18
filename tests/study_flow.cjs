@@ -41,10 +41,46 @@ const nav=async(p,hash)=>{
   await p.evaluate(h=>{location.hash=h;},hash);
   await waitHash(p,hash);
 };
+const picker = '.vocabulary-picker-dialog[open]';
+const chooseSet=async(p,mode,value)=>{
+  await click(p,'#'+mode+'-set-picker');await visible(p,picker);
+  const pill=p.locator(picker+' button[data-vocabulary-scope='+JSON.stringify(value)+']');
+  await pill.click();await p.locator(picker).waitFor({state:'hidden'});
+  assert.equal(await p.locator('#'+mode+'-set').inputValue(),value);
+};
+async function wholeGroups(p,mode,isChimishe){
+  await nav(p,'#'+mode);await visible(p,'#'+mode+'-set-picker');
+  const start=await p.locator('#'+mode+'-set').inputValue();
+  await click(p,'#'+mode+'-set-picker');await visible(p,picker);
+  const h=await p.locator(picker).evaluate(el=>{
+    const list=el.querySelector('.vocabulary-picker-list'),r=el.getBoundingClientRect();
+    return {inViewport:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1,
+      scrollable:list.scrollHeight>list.clientHeight,groupCount:el.querySelectorAll('.whole-group').length,
+      closeHeight:el.querySelector('header button').getBoundingClientRect().height,
+      shortcuts:[...list.querySelector('.vocabulary-picker-group').querySelectorAll('[data-vocabulary-scope]')].map(x=>x.dataset.vocabularyScope),
+      orderOK:[...el.querySelectorAll('.whole-group')].every(x=>x.previousElementSibling.tagName==='H3'&&x.nextElementSibling.classList.contains('vocabulary-picker-options')),
+      first:[...el.querySelectorAll('.whole-group')].slice(0,2).map(x=>[x.dataset.vocabularyScope,x.textContent])};
+  });
+  assert(h.inViewport&&h.scrollable&&h.closeHeight>=44&&h.orderOK,JSON.stringify(h));
+  assert.equal(h.groupCount,isChimishe?55:18);
+  assert(h.shortcuts.every(x=>['due','review','all','audio'].includes(x)));
+  if (!isChimishe){
+    assert.deepEqual(h.first.map(x=>x[0]),['week:1','week:2']);
+    assert.match(h.first[0][1],/^Whole week \(\d[\d,]*\)$/);
+  } else assert.match(h.first[0][1],/^Whole section/);
+  await p.keyboard.press('Escape');await p.locator(picker).waitFor({state:'hidden'});
+  assert.equal(await p.locator('#'+mode+'-set').inputValue(),start);
+  assert.equal(await p.evaluate(()=>document.activeElement.id),mode+'-set-picker');
+  const exact=h.first[0][0];
+  await chooseSet(p,mode,exact);
+  await p.reload({waitUntil:'domcontentloaded'});await visible(p,'#'+mode+'-set-picker');
+  assert.equal(await p.locator('#'+mode+'-set').inputValue(),exact);
+  await chooseSet(p,mode,start);
+}
 const chooseOther=async(p,mode)=>{
   const next=await p.locator('#'+mode+'-set').evaluate(set=>[...set.options].find(o=>o.value.startsWith('lesson:')&&!o.disabled&&o.value!==set.value)?.value);
   assert(next,'At least one other lesson/source group must be available');
-  await p.locator('#'+mode+'-set').selectOption(next); return next.slice(7);
+  await chooseSet(p,mode,next); return next.slice(7);
 };
 const assertVisibleInWidth=async(p,selector)=>{
   const bounds=await p.locator(selector).evaluate(e=>({l:e.getBoundingClientRect().left,r:e.getBoundingClientRect().right,w:document.documentElement.clientWidth,h:e.getBoundingClientRect().height}));
@@ -71,7 +107,7 @@ async function tutorial(p){
   await waitHash(p,'#learn');await visible(p,'.vocabulary-mode-grid');
 }
 async function study(p){
-  await p.getByRole('button',{name:'Learn new words',exact:true}).click();await visible(p,'#study-set');
+  await p.getByRole('button',{name:'Learn new words',exact:true}).click();await visible(p,'#study-set-picker');
   await click(p,'[data-study-format="fa-en"]');
   const set=await chooseOther(p,'study');
   await click(p,'#study-start');await visible(p,'#study-change-set');
@@ -81,8 +117,8 @@ async function study(p){
   const before=await sessionSnapshot(p,'study');
   const graded=await progress(p);assert.notEqual(graded,'{}');
   assert.equal(before.pass.dayKey,set);assert.equal(before.session.results.length,1);
-  await click(p,'#study-change-set');await visible(p,'#study-set');
-  assert.equal(await p.evaluate(()=>document.activeElement.id),'study-set');
+  await click(p,'#study-change-set');await visible(p,'#study-set-picker');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'study-set-picker');
   assert.deepEqual(await sessionSnapshot(p,'study'),before);
   const other=await chooseOther(p,'study');
   await click(p,'#study-start');await visible(p,'#study-confirm-dialog[open]');
@@ -92,24 +128,24 @@ async function study(p){
   await click(p,'#study-resume');await visible(p,'.study-feedback');
   const resumed=await sessionSnapshot(p,'study');
   assert.equal(resumed.session.id,before.session.id); assert.equal(resumed.session.results.length,1);
-  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await click(p,'#study-change-set');await visible(p,'#study-set-picker');
   await click(p,'#study-start');await visible(p,'#study-confirm-dialog[open]');
   await click(p,'#study-confirm');await visible(p,'#study-change-set');
   assert.equal((await sessionSnapshot(p,'study')).pass.dayKey,other);
   assert.equal(await progress(p),graded);
-  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await click(p,'#study-change-set');await visible(p,'#study-set-picker');
   await p.getByRole('button',{name:'All study modes',exact:true}).click();await waitHash(p,'#learn');
 }
 async function practice(p){
-  await p.getByRole('button',{name:'Review flashcards',exact:true}).click();await visible(p,'#practice-set');
+  await p.getByRole('button',{name:'Review flashcards',exact:true}).click();await visible(p,'#practice-set-picker');
   const set=await chooseOther(p,'practice');
   await click(p,'#practice-start');await visible(p,'#practice-reveal');
   await click(p,'#practice-reveal');await click(p,'#practice-known');
   const before=await sessionSnapshot(p,'session'),graded=await progress(p);
   assert.equal(before.dayKey,set);assert.equal(before.pos,1);
   await assertVisibleInWidth(p,'#practice-change-set');
-  await click(p,'#practice-change-set');await visible(p,'#practice-set');
-  assert.equal(await p.evaluate(()=>document.activeElement.id),'practice-set');
+  await click(p,'#practice-change-set');await visible(p,'#practice-set-picker');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'practice-set-picker');
   assert.deepEqual(await sessionSnapshot(p,'session'),before);
   const other=await chooseOther(p,'practice');
   await click(p,'#practice-start');await visible(p,'.vocabulary-replace[open]');
@@ -117,17 +153,17 @@ async function practice(p){
   assert.equal(await p.evaluate(()=>document.activeElement.id),'practice-start');
   await p.getByRole('button',{name:'Resume practice',exact:true}).click();await visible(p,'#practice-reveal');
   assert.deepEqual(await sessionSnapshot(p,'session'),before);
-  await click(p,'#practice-change-set');await visible(p,'#practice-set');
+  await click(p,'#practice-change-set');await visible(p,'#practice-set-picker');
   await click(p,'#practice-start');await visible(p,'.vocabulary-replace[open]');
   await p.locator('.vocabulary-replace').getByRole('button',{name:'Start new practice',exact:true}).click();
   await visible(p,'#practice-reveal');
   assert.equal((await sessionSnapshot(p,'session')).dayKey,other);
   assert.equal(await progress(p),graded);
-  await click(p,'#practice-change-set');await visible(p,'#practice-set');
+  await click(p,'#practice-change-set');await visible(p,'#practice-set-picker');
   await p.getByRole('button',{name:'All study modes',exact:true}).click();await waitHash(p,'#learn');
 }
 async function quiz(p){
-  await p.getByRole('button',{name:'Test yourself',exact:true}).click();await visible(p,'#quiz-set');
+  await p.getByRole('button',{name:'Test yourself',exact:true}).click();await visible(p,'#quiz-set-picker');
   const set=await chooseOther(p,'quiz');
   await click(p,'#quiz-start');await visible(p,'#quiz-option-0');
   await p.locator('#quiz-option-0').click();
@@ -135,8 +171,8 @@ async function quiz(p){
   const graded=await progress(p), before=await sessionSnapshot(p,'quiz');
   assert.equal(before.dayKey,set);assert.equal(before.results.length,1);
   await assertVisibleInWidth(p,'#quiz-change-set');
-  await click(p,'#quiz-change-set');await visible(p,'#quiz-set');
-  assert.equal(await p.evaluate(()=>document.activeElement.id),'quiz-set');
+  await click(p,'#quiz-change-set');await visible(p,'#quiz-set-picker');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'quiz-set-picker');
   const saved=await sessionSnapshot(p,'quiz');
   assert.equal(saved.pos,before.pos);assert.deepEqual(saved.results,before.results);
   const other=await chooseOther(p,'quiz');
@@ -145,7 +181,7 @@ async function quiz(p){
   await p.locator('.vocabulary-replace').waitFor({state:'detached'});
   await p.getByRole('button',{name:'Resume quiz',exact:true}).click();await visible(p,'#quiz-option-0');
   assert.deepEqual((await sessionSnapshot(p,'quiz')).results,before.results);
-  await click(p,'#quiz-change-set');await visible(p,'#quiz-set');
+  await click(p,'#quiz-change-set');await visible(p,'#quiz-set-picker');
   await click(p,'#quiz-start');await visible(p,'.vocabulary-replace[open]');
   await p.locator('.vocabulary-replace').getByRole('button',{name:'Start new quiz',exact:true}).click();await visible(p,'#quiz-option-0');
   assert.equal((await sessionSnapshot(p,'quiz')).dayKey,other);
@@ -165,13 +201,13 @@ async function backup(p){
   assert.equal(data.keys.quiz.dayKey,data.keys.quizPrefs.scope.slice(7));
 }
 async function completedStudy(p){
-  await nav(p,'#study');await visible(p,'#study-set');
+  await nav(p,'#study');await visible(p,'#study-set-picker');
   if(await p.locator('#study-discard').count()){
     await click(p,'#study-discard');await click(p,'#study-confirm');
   }
   const small=await p.evaluate(()=>App.days.filter(d=>d.terms.length>1).sort((a,b)=>a.terms.length-b.terms.length).map(d=>({key:d.key,count:d.terms.length}))[0]);
   assert(small,'Small real lesson needed for roster completion');
-  await p.locator('#study-set').selectOption('lesson:'+small.key);
+  await chooseSet(p,'study','lesson:'+small.key);
   await click(p,'[data-study-format="fa-en"]');await click(p,'[data-study-batch="0"]');
   await click(p,'#study-start');await visible(p,'#study-change-set');
   if(await p.locator('#study-intro-skip-all').count())await click(p,'#study-intro-skip-all');
@@ -180,7 +216,7 @@ async function completedStudy(p){
   }
   await click(p,'#study-finish-retries');await visible(p,'.study-summary');
   const done=await sessionSnapshot(p,'study');assert.equal(done.pass.offset,done.pass.keys.length);assert.equal(done.session.phase,'done');
-  await click(p,'#study-change-set');await visible(p,'#study-set');
+  await click(p,'#study-change-set');await visible(p,'#study-set-picker');
   await chooseOther(p,'study');await click(p,'#study-start');
   await visible(p,'#study-change-set');assert.equal(await p.locator('#study-confirm-dialog').count(),0);
 }
@@ -204,10 +240,11 @@ async function upgrade(browser,url){
   old=true;
   const ctx=await blankContext(browser),{p,errors}=await firstVisit(ctx,url);
   try{
-    assert.equal(await p.locator('.vocabulary-mode-grid').count(),0);
-    await nav(p,'#practice');await visible(p,'[aria-label="What to practice"]');
-    await p.getByRole('button',{name:'Start',exact:true}).click();await visible(p,'#practice-reveal');
-    assert.equal(await p.locator('#practice-change-set').count(),0);
+    await nav(p,'#practice');
+    assert.equal(await p.locator('#practice-set-picker').count(),0);
+    if(await p.locator('#practice-start').count()) await click(p,'#practice-start');
+    else await p.getByRole('button',{name:'Start',exact:true}).click();
+    await visible(p,'#practice-reveal');
     await click(p,'#practice-reveal');await click(p,'#practice-known');
     await waitWorker(p,version(baselineAssets));
     const saved=await sessionSnapshot(p,'session'),graded=await progress(p);
@@ -237,7 +274,7 @@ async function upgrade(browser,url){
       assert.equal(cached.status,206);assert.equal(cached.bytes,16);assert(cached.cache.includes(cacheBytes.name));
     }
     assert.deepEqual(errors,[]);
-    console.log('baseline missing Change set; upgrade keeps exact active Practice position, graded data and '+(cacheBytes?'cached audio byte ranges':'shell offline (no audio fixture available)'));
+    console.log('Online shell update and offline reopen keep exact active Practice position, graded data and '+(cacheBytes?'cached audio byte ranges':'shell offline (no audio fixture available)'));
   }finally{old=false;await ctx.close();}
 }
 (async()=>{
@@ -258,6 +295,7 @@ async function upgrade(browser,url){
         const suffix=name==='tablet'?'?curriculum=chimishe':'';
         const {p,errors}=await firstVisit(context,base+suffix+'#home');
         await tutorial(p);await study(p);await practice(p);await quiz(p);await backup(p);
+        for (const mode of ['study','practice','quiz']) await wholeGroups(p,mode,name==='tablet');
         if(name==='desktop') await completedStudy(p);
         assert.deepEqual(errors,[]);
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
