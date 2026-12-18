@@ -1,11 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <title>Roshan</title>
-  <desc>A gold pointed window framing a sunrise on deep royal blue.</desc>
-  <rect width="512" height="512" rx="106" fill="#061636"/>
-  <g transform="translate(54.4 25) scale(6.3)" fill="none" color="#ffd153">
-    <path d="M10 67V34C10 20 23 12 32 5c9 7 22 15 22 29v33H10Z" stroke="currentColor" stroke-width="3.7"/>
-    <path d="M16 57h32M18 63h28" stroke="currentColor" stroke-width="2.3"/>
-    <path d="M22 53a10 10 0 0 1 20 0" fill="currentColor"/>
-    <path d="M32 35v5M18 40l4 4M46 40l-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+<title>Roshan</title><desc>A gilded pointed window with stars, sunrise and layered blue hills.</desc>
+<defs><linearGradient id="tile" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#123976"/><stop offset=".53" stop-color="#0a2152"/><stop offset="1" stop-color="#060e28"/></linearGradient>
+<radialGradient id="tile-glow"><stop stop-color="#6c8dc8" stop-opacity=".18"/><stop offset="1" stop-color="#6c8dc8" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="112" fill="url(#tile)"/><rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="#94b1ee" stroke-opacity=".17" stroke-width="4"/>
+<circle cx="245" cy="238" r="224" fill="url(#tile-glow)"/>
+<g transform="translate(59.7 31) scale(1.51)" fill="none">
+    <defs>
+      <linearGradient id="rs-sky" x1="130" y1="35" x2="130" y2="264" gradientUnits="userSpaceOnUse"><stop stop-color="#0b2059"></stop><stop offset=".55" stop-color="#28559c"></stop><stop offset="1" stop-color="#dc9767"></stop></linearGradient>
+      <linearGradient id="rs-gold" x1="60" y1="32" x2="207" y2="276" gradientUnits="userSpaceOnUse"><stop stop-color="#c48946"></stop><stop offset=".4" stop-color="#fff0bd"></stop><stop offset=".7" stop-color="#f3c265"></stop><stop offset="1" stop-color="#bb8045"></stop></linearGradient>
+      <radialGradient id="rs-glow"><stop stop-color="#ffde91" stop-opacity=".65"></stop><stop offset="1" stop-color="#f5bc64" stop-opacity="0"></stop></radialGradient>
+      <clipPath id="rs-window"><path d="M54 262V119c0-37 40-64 76-94 36 30 76 57 76 94v143Z"></path></clipPath>
+    
+      <radialGradient id="dawn-cloud-edge">
+    <stop stop-color="#e9be9b" stop-opacity=".28"/><stop offset=".57" stop-color="#bfa9ac" stop-opacity=".13"/><stop offset="1" stop-color="#998ea9" stop-opacity="0"/>
+  </radialGradient>
+      <radialGradient id="dawn-cloud-light">
+    <stop stop-color="#b0adb8" stop-opacity=".46"/><stop offset=".46" stop-color="#8996b1" stop-opacity=".25"/><stop offset="1" stop-color="#7587a6" stop-opacity="0"/>
+  </radialGradient>
+      <radialGradient id="dawn-photosphere" cx=".44" cy=".63" r=".65">
+    <stop stop-color="#fff8de"/><stop offset=".55" stop-color="#ffd78a"/>
+    <stop offset=".83" stop-color="#ffbc6f"/><stop offset="1" stop-color="#dc8253"/>
+  </radialGradient>
+      <radialGradient id="dawn-rim-haze">
+    <stop stop-color="#fff8de" stop-opacity=".28"/><stop offset=".38" stop-color="#ffbc6f" stop-opacity=".26"/>
+    <stop offset=".68" stop-color="#ebb478" stop-opacity=".10"/><stop offset="1" stop-color="#ffbc6f" stop-opacity="0"/>
+  </radialGradient>
+    </defs>
+    <path d="M37 276V119c0-45 49-77 93-112 44 35 93 67 93 112v157H37Z" stroke="#f0cd7b" stroke-opacity=".28"></path>
+    <path d="M46 269V119c0-41 45-70 84-103 39 33 84 62 84 103v150H46Z" fill="#061436" stroke="url(#rs-gold)" stroke-width="6.6"></path>
+    <g clip-path="url(#rs-window)">
+      <path d="M54 262V119c0-37 40-64 76-94 36 30 76 57 76 94v143Z" fill="url(#rs-sky)"></path>
+      <g class="review-inset-clouds"><ellipse cx="102" cy="161" rx="52" ry="8" fill="url(#dawn-cloud-light)" opacity=".5"/><ellipse cx="155" cy="171" rx="56" ry="7" fill="url(#dawn-cloud-edge)" opacity=".62"/><ellipse cx="132" cy="154" rx="44" ry="5.5" fill="url(#dawn-cloud-light)" opacity=".40"/></g><g class="home-solar-anchor" transform="translate(130 207)"><g class="home-solar-motion">
+        <ellipse class="review-inset-haze" cx="0" cy="-9" rx="63" ry="51" fill="url(#dawn-rim-haze)"/><ellipse class="dawn-glow" cx="0" cy="0" rx="104" ry="100" fill="url(#rs-glow)"></ellipse>
+        
+        <circle class="review-inset-disc sunrise-disc" r="35" fill="url(#dawn-photosphere)"/>
+      </g></g>
+      <path d="M40 224c29-19 49-30 75-17 32 18 60-13 105-8v70H40Z" fill="#244a86"></path>
+      <path d="M37 243c42-22 66-8 95-14 42-9 58-9 91 5v37H37Z" fill="#0f2a58"></path>
+      <g class="review-inset-ridges" stroke="#a99b91" stroke-width=".65" opacity=".38"><path d="M58 219q25-12 48-2t43 0 44-4" fill="none"/><path d="M59 235q26-10 47-5t45 2 43-3" fill="none" stroke-opacity=".5"/></g><path class="horizon-glint" d="M54 222h152M73 239h114M91 248h78" stroke="#7eadcf" stroke-opacity=".8"></path>
+      <g fill="#fbe7a7" opacity=".55"><circle cx="94" cy="105" r="2.15"></circle><circle cx="161" cy="88" r="1"></circle><circle cx="179" cy="123" r="1.9"></circle><circle cx="119" cy="67" r="1.5"></circle></g>
+    </g>
+    <path d="M54 262V119c0-37 40-64 76-94 36 30 76 57 76 94v143Z" stroke="#f5ca72" stroke-width="1.2"></path>
+    <path d="M36 277h188M50 285h160" stroke="url(#rs-gold)" stroke-width="4" stroke-linecap="round"></path>
+    <path d="m130 5 3 5-3 5-3-5Z" fill="#ffe7a0"></path>
   </g>
 </svg>
