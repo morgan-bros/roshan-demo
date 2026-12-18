@@ -236,6 +236,38 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function checkContrast(browser,url){
+  const context=await blankContext(browser);
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    await nav(p,'#practice');await click(p,'#practice-start');await click(p,'#practice-reveal');
+    for(const theme of ['light','dark','roshan']){
+      await nav(p,'#settings');await click(p,'#st-color-theme-picker');
+      const index=await p.locator('#st-color-theme').evaluate((e,t)=>[...e.options].find(o=>o.value===t).index,theme);
+      await click(p,picker+' [data-picker-option="'+index+'"]');
+      await p.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
+      const muted=await p.evaluate(()=>{
+        const style=getComputedStyle(document.documentElement);
+        const v=k=>style.getPropertyValue(k).trim();
+        return ['--bg','--surface','--surface-2'].map(k=>RoshanCustomPalette.contrast(v('--muted'),v(k)));
+      });
+      assert(muted.every(r=>r>=4.5),theme+' secondary text ratios '+muted.join(', '));
+      await nav(p,'#practice/resume');
+      const got=p.locator('#practice-known');await got.hover();
+      const ratio=await got.evaluate(async b=>{
+        await Promise.allSettled(b.getAnimations().map(a=>a.finished));
+        const style=getComputedStyle(b);
+        const hex=rgb=>'#'+rgb.match(/[0-9]+/g).slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('');
+        return RoshanCustomPalette.contrast(hex(style.color),hex(style.backgroundColor));
+      });
+      assert(ratio>=4.5,theme+' Got it on hover '+ratio);
+      assert.equal(await got.locator('kbd').evaluate(e=>getComputedStyle(e).opacity),'1');
+    }
+    assert.equal(await progress(p),'{}');
+    assert.deepEqual(errors,[]);
+    console.log('Secondary text and hovered Got it pass in all three themes without grading.');
+  }finally{await context.close();}
+}
 async function discardPractice(browser,url,settings){
   const context=await browser.newContext(settings);
   try {
@@ -332,6 +364,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='contrast')await checkContrast(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='discard'){
       await discardPractice(browser,base+'#home',phones['short phone']);
       await discardPractice(browser,base+'?curriculum=chimishe#home',desktop);
