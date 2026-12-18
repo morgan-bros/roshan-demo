@@ -28,6 +28,11 @@ function loadBank(){
       q.options[index]=after;
     }
   }
+  // Keep the source record intact. Only the practice edition narrows the prompt.
+  const handoff=byId.get(46)?.questions.find(q=>q.number===136);
+  assert.equal(handoff?.prompt,'What was missing from the original note about the call?');
+  assert.equal(handoff.answer,1);
+  handoff.prompt='What information did the next shift need in order to act?';
   return {bank,revisions};
 }
 // Each length tie shares credit across the ranks it occupies. For a tie of size k,
@@ -119,12 +124,35 @@ async function browserCheck(bank,revisions){
     await page.evaluate(()=>{location.hash='#quiz/reading';});
     await page.locator('#reading-level-'+p.level.replace('+','plus')).click();
     await page.locator('#reading-select-'+id).check();
+    if(id!==46){
+      await page.locator('#reading-level-3').click();
+      await page.locator('#reading-select-46').check();
+    }
     await page.locator('#reading-start').click();
     await page.locator('#reading-ready').click();
     await page.locator('#reading-submit').waitFor();
     const labels=await page.locator('.reading-question-group .reading-option span').allTextContents();
     assert.deepEqual(labels,p.questions.flatMap(q=>q.options.map((text,i)=>String.fromCharCode(65+i)+'. '+text)));
-    console.log('Runtime bank and displayed choices agree.');
+    const submit=async passage=>{
+      for(const q of passage.questions) await page.locator('#reading-q-'+q.number+'-'+q.answer).check();
+      await page.locator('#reading-submit').click();
+    };
+    if(id!==46){
+      await submit(p);
+      await page.locator('#reading-ready').click();
+    }
+    const shift=bank.passages.find(p=>p.id===46);
+    const question=shift.questions.find(q=>q.number===136);
+    const group=page.locator('fieldset').filter({has:page.locator('#reading-q-136-1')});
+    assert.equal(await group.locator('legend').textContent(),'1. '+question.prompt);
+    assert.deepEqual(await group.locator('.reading-option span').allTextContents(),
+      question.options.map((text,i)=>String.fromCharCode(65+i)+'. '+text));
+    await submit(shift);
+    const review=page.locator('.reading-answer').filter({hasText:question.prompt});
+    assert.equal(await review.locator('h3').textContent(),'1. '+question.prompt);
+    assert.match(await review.getAttribute('class'),/reading-correct/);
+    assert((await review.innerText()).includes('Your answer: B. '+question.options[1]));
+    console.log('Runtime bank, displayed choices, and question 136 before and after scoring agree.');
   }finally{await browser.close();}
 }
 (async()=>{
