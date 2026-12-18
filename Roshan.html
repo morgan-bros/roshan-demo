@@ -1637,6 +1637,9 @@ const duplicateCatalogue = duplicateData.catalogues[catalogId];
 function canonicalId(id, catalogue = catalogId) { return duplicateData.catalogues[catalogue].aliases[id] || id; }
 function aliasMembers(id) { const canonical = canonicalId(id); return duplicateCatalogue.members[canonical] || [canonical]; }
 const $ = (sel, root = document) => root.querySelector(sel);
+// This localization is length-preserving so reviewed UTF-16 highlights stay aligned.
+const practiceSpelling = text => text.replace(/\bpractis(?:e[sd]?|ing)\b/gi,
+  word => word.replace(/[sS](?=e[sd]?$|ing$)/i, letter => letter==='S'?'C':'c'));
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -2588,7 +2591,7 @@ function confirmVocabularyReplacement(mode, priorTitle, start) {
   main.append(dialog); dialog.showModal(); cancel.focus({preventScroll:true});
 }
 Object.assign(App,{vocabularySetId,openVocabularySetup,vocabularySetOptions,vocabularyLessonScopes,
-  vocabularyStoredScope,vocabularyScopeDelta,vocabularyLegacyScope,vocabularyEffectiveScope,
+  vocabularyStoredScope,vocabularyScopeDelta,vocabularyLegacyScope,vocabularyEffectiveScope,practiceSpelling,
   vocabularyChangeButton,vocabularySessionHeader,vocabularyResumeCard,confirmVocabularyReplacement});
 
 /* ---------- home ---------- */
@@ -3731,7 +3734,7 @@ async function listen() {
   stopAll(); setMode('listen'); say('');
   if (!envs.has(recordingKey(term))) { const e = await ensureEnv(term); if (ui !== u) return; if (e) Object.assign(u.ref, { env: e, start: 0, span: e.length }); }
   let nd;
-  try { nd = refNode(term); } catch (e) { setMode('idle'); say('This browser cannot analyse audio, so the waveform is unavailable.', 'warn'); return; }
+  try { nd = refNode(term); } catch (e) { setMode('idle'); say('This browser cannot analyze audio, so the waveform is unavailable.', 'warn'); return; }
   const a = nd.a, an = nd.an, first = !envs.has(recordingKey(term));
   a.currentTime = 0;
   const env = [], buf = new Float32Array(an ? an.fftSize : 0);
@@ -4792,7 +4795,7 @@ labHomeCard.order = 30;
     try { file = new File([txExportText()], 'companion-progress-' + App.data.course + '-' + today() + '.txt', { type: 'text/plain' }); } catch (e) { App.toast('Export failed: ' + e.message); return; }
     if (!txCanShare()) { exportProgress(); return; }
     try { await navigator.share({ files: [file], title: 'Course Companion progress' }); App.toast('Progress shared to your selected destination.'); }
-    catch (e) { if (e && e.name === 'AbortError') App.toast('Sharing cancelled. Progress is unchanged.'); else { exportProgress(); App.toast('Sharing failed here, so a backup file was downloaded.'); } }
+    catch (e) { if (e && e.name === 'AbortError') App.toast('Sharing canceled. Progress is unchanged.'); else { exportProgress(); App.toast('Sharing failed here, so a backup file was downloaded.'); } }
   }
   App.backup = { version: 4, VERSION: 4, exportData: txExportData, exportText: txExportText, importText, plan: planImport, apply: applyImport, canUndo: canUndoImport, undo: undoImport, share: txShare, download: exportProgress };
   // Manual status changes use the same stable IDs and timestamps, without answer hooks.
@@ -5631,15 +5634,16 @@ labHomeCard.order = 30;
   }
   function markedExampleParagraph(value, lang) {
     const dir = lang === 'fa' ? 'rtl' : 'ltr';
+    const line = lang === 'en' && value.origin === 'purpose-authored' ? App.practiceSpelling(value[lang]) : value[lang];
     const paragraph = el('p', { class: lang === 'fa' ? 'fa learning-fa' : 'en learning-en', lang, dir });
     let offset = 0;
     for (const span of value[lang + '_spans']) {
-      noteText.append(paragraph, value[lang].slice(offset, span.start), dir, 0, false);
+      noteText.append(paragraph, line.slice(offset, span.start), dir, 0, false);
       const target = el('mark', { class: 'learning-target' });
-      noteText.append(target, span.text, dir, 0, false);
+      noteText.append(target, line.slice(span.start, span.end), dir, 0, false);
       paragraph.append(el('strong', {}, target)); offset = span.end;
     }
-    noteText.append(paragraph, value[lang].slice(offset), dir, 0, false);
+    noteText.append(paragraph, line.slice(offset), dir, 0, false);
     return paragraph;
   }
   function renderLearningExamples(examples) {
@@ -6403,7 +6407,7 @@ labHomeCard.order = 30;
       el('p', { class: 'meta' }, 'Introductions and skips do not count as correct answers. Review scheduling updates once per term after its base questions.'),
       el('p', { class: 'meta' }, 'Mixed asks every term in all four formats. A smaller final batch is allowed. Mistakes and skips return once after the base questions, with their own retry counter.'),
       el('p', { class: 'meta' }, 'Button hints show Study shortcuts. Space continues; B returns to Study; Esc asks to end, or closes the current popup; I opens Information; R replays; S skips an unanswered question. Letter shortcuts use the physical Latin key positions with English or Persian layouts. Release the key before using it again. Typing and native control keys keep their usual behavior.'),
-      el('p', { class: 'meta' }, 'Choices come from this curriculum. Shared definitions, spelling, likely homophones and recordings are screened conservatively; unusual synonyms may still need judgment. Fewer than four safe choices are labelled; fewer than two blocks the batch.')),
+      el('p', { class: 'meta' }, 'Choices come from this curriculum. Shared definitions, spelling, likely homophones and recordings are screened conservatively; unusual synonyms may still need judgment. Fewer than four safe choices are labeled; fewer than two blocks the batch.')),
       el('div',{class:'actions vocabulary-start-actions'},start,btn('study-back-home','All study modes',()=>A.go('#learn')))));
     if (notice) root.append(el('section', { class: 'card setup', role: 'alert' }, el('p', {}, notice)));
     confirmation(root);
@@ -6560,7 +6564,7 @@ labHomeCard.order = 30;
   function summary(s, paused) {
     const root = A.$('#main'), p = state.pass, right = s.results.filter(r => r.ok === true).length, wrong = s.results.filter(r => r.ok === false).length, skipped = s.results.filter(r => r.choice === null).length;
     const card = el('section', { class: 'card setup study-summary' }, el('p', { class: 'eyebrow' }, paused ? 'Session paused · position saved' : 'Batch complete'),
-      el('h1', {}, paused ? 'Pick up when you are ready' : n(s.keys.length) + ' terms practised'),
+      el('h1', {}, paused ? 'Pick up when you are ready' : n(s.keys.length) + ' terms practiced'),
       el('p', { id: 'study-result-base' }, 'Base: ' + n(s.results.length) + ' / ' + n(s.base.length) + ' visited · ' + n(right) + ' correct · ' + n(wrong) + ' incorrect · ' + n(skipped) + ' skipped'),
       el('p', { id: 'study-result-retry' }, 'Retries: ' + n(s.retryResults.length) + ' / ' + n(s.retry.length) + ' visited · ' + n(s.retryResults.filter(r => r.ok === true).length) + ' correct'),
       el('p', { class: 'meta' }, 'Pass base coverage: ' + n(p.offset) + ' / ' + n(p.keys.length) + ' terms. Completing a pass is not permanent mastery. Earlier real answers stay in your history when you restart.'));
@@ -6611,7 +6615,7 @@ labHomeCard.order = 30;
       if (src?.terms.length && box) box.prepend(el('button', { type: 'button', id: 'study-source', onclick: () => A.startStudy({ scope: 'source:' + src.id }) }, 'Study source vocabulary'));
     }
   });
-  const home = root => root.append(el('section', { class: 'card hero study-home' }, el('div', {}, el('p', { class: 'eyebrow' }, 'Guided Study'), el('h2', {}, state.pass ? 'Continue learning in small batches' : 'Start with five terms'), el('p', {}, 'Meet unfamiliar words, then practise every selected format. Your batch and pass position are saved.')), el('button', { type: 'button', onclick: () => A.go('#study') }, state.pass ? 'Open Study' : 'Start Study')));
+  const home = root => root.append(el('section', { class: 'card hero study-home' }, el('div', {}, el('p', { class: 'eyebrow' }, 'Guided Study'), el('h2', {}, state.pass ? 'Continue learning in small batches' : 'Start with five terms'), el('p', {}, 'Meet unfamiliar words, then practice every selected format. Your batch and pass position are saved.')), el('button', { type: 'button', onclick: () => A.go('#study') }, state.pass ? 'Open Study' : 'Start Study')));
   home.order = 15; A.homeSections.push(home);
   // Physical Latin key positions also work with a Persian keyboard layout. No IME text is interpreted.
   const heldKeys = new Set();
@@ -6717,7 +6721,7 @@ if (App.initTutorial) App.initTutorial();
     const ticket = onOpen?.();
     A.stopAudio();
     const current = { mode, opener, valid, onConfirm, onCancel, ticket, node: null, scroll: { left: window.scrollX || 0, top: window.scrollY || 0, behavior: 'instant' } };
-    const cancel = el('button', { id: 'mode-end-cancel', type: 'button', onclick: () => { if (modal === current) dismiss(true); } }, mode === 'quiz' ? 'Keep quizzing' : 'Keep practising');
+    const cancel = el('button', { id: 'mode-end-cancel', type: 'button', onclick: () => { if (modal === current) dismiss(true); } }, mode === 'quiz' ? 'Keep quizzing' : 'Keep practicing');
     const confirm = el('button', { id: 'mode-end-confirm', type: 'button', class: 'mode-end', onclick: () => {
       if (modal !== current) return;
       const allowed = current.valid(); dismiss(false, false);
@@ -7127,7 +7131,8 @@ if (App.initTutorial) App.initTutorial();
       const reason=typeof record?.reason==='string'?record.reason:'';
       notes.push({number,support,marked,reason:broad?'This inference draws on the wider passage; no single short section is marked.':valid?reason:'No verified matching highlight is available for this question.'});
     }
-    return {textEn,fa,en,notes};
+    const localized = p.provenance?.kind === 'original' ? A.practiceSpelling(textEn) : textEn;
+    return {textEn:localized,fa,en,notes};
   }
   function annotatedPassage(p,text,lang,ranges) {
     const paragraphs=[];
