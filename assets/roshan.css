@@ -140,3 +140,7 @@
   77%{opacity:var(--st-hi)}
   79%{opacity:calc(var(--st-lo) * .86)}
 }
+/* Keep the shared trigger within the catalog row and source filter grid. */
+.catalog-bar .roshan-select-trigger{width:auto;max-width:100%}
+.source-index-filters .roshan-select-trigger{width:100%;min-width:0}
+@media(max-width:600px){.catalog-bar .roshan-select-trigger{width:100%}}
