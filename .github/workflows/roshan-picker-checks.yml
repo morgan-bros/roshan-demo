@@ -1,0 +1,40 @@
+name: Roshan picker checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/roshan-picker-checks.yml'
+      - 'AGENTS.md'
+      - 'Roshan.html'
+      - 'assets/**'
+      - 'fonts/**'
+      - 'pwa-*.json'
+      - 'sw.js'
+      - 'tests/pickers.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  picker-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /Roshan.html
+            /assets/
+            /fonts/
+            /index.html
+            /manifest.webmanifest
+            /pwa-audio-scopes.json
+            /pwa-media-index.json
+            /sw.js
+            /tests/pickers.cjs
+          sparse-checkout-cone-mode: false
+      - name: Install the Chromium test runner
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Exercise the pickers across modes and themes
+        run: node tests/pickers.cjs .
