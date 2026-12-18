@@ -465,6 +465,10 @@
       if (!q || !changes.every(([i, before]) => q.options[i] === before)) continue;
       for (const [i, , after] of changes) q.options[i] = after;
     }
+    const handoff = practice.get(46)?.questions.find(q => q.number === 136);
+    if (handoff?.prompt === 'What was missing from the original note about the call?' && handoff.answer === 1) {
+      handoff.prompt = 'What information did the next shift need in order to act?';
+    }
     source.textContent = JSON.stringify(bank);
   });
   parser.observe(document.body, {childList: true});
