@@ -40,5 +40,5 @@ jobs:
           npx --no-install playwright install --with-deps chromium
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
-      - name: Verify saved colors before the first paint
+      - name: Verify saved colors and layout during startup
         run: node tests/first-paint.cjs .

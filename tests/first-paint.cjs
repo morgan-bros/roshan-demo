@@ -24,6 +24,15 @@ const sample=page=>page.evaluate(()=>{
   return {theme:root.dataset.theme||null,custom:root.dataset.colorsCustomized==='true',
     background:style.getPropertyValue('--bg').trim(),accent:style.getPropertyValue('--accent').trim()};
 });
+const frame=page=>page.evaluate(()=>{
+  const shown=selector=>{
+    const node=document.querySelector(selector);
+    if(!node)return false;
+    const style=getComputedStyle(node);
+    return node.getClientRects().length>0&&style.visibility==='visible'&&style.opacity!=='0';
+  };
+  return {startup:shown('#roshan-startup'),header:shown('.top'),content:shown('#main'),menu:shown('.layout-menu'),search:shown('.search-wrap'),brand:document.querySelector('#brand-title')?.textContent,layout:document.documentElement.dataset.layout||null};
+});
 const cases=[
   {label:'phone',theme:'roshan',os:'dark',main:'#4420d0',accent:'#4dcff0'},
   {label:'phone',theme:'light',os:'dark',main:'#f3aa46',accent:'#351846',chi:true,legacyMode:true},
@@ -31,13 +40,17 @@ const cases=[
   {label:'desktop',theme:'light',os:'dark',removed:true},
   {label:'phone',theme:'light',os:'dark',broken:true,legacyMode:true},
   {label:'desktop',theme:'roshan',os:'light',legacyColor:'#73497e'},
-  {label:'phone',theme:'roshan',os:'dark',fresh:true}
+  {label:'phone',theme:'roshan',os:'dark',fresh:true,layout:'desktop'},
+  {label:'desktop',theme:'dark',os:'light',layout:'mobile',hash:'#quiz/reading'},
+  {label:'phone',theme:'light',os:'dark',wide:true,hash:'#practice'}
 ];
 async function test(browser,url,c,index){
-  const profile=c.label==='phone'?{...devices['Pixel 7'],viewport:{width:360,height:620}}:{viewport:{width:1280,height:820}};
+  const profile=c.label==='phone'?{...devices['Pixel 7'],viewport:c.wide?{width:950,height:480}:{width:360,height:620}}:{viewport:{width:1280,height:820}};
   const context=await browser.newContext({...profile,colorScheme:c.os,reducedMotion:'reduce',serviceWorkers:'block'});
-  let releaseArt;
+  let releaseArt,releaseLayout,layoutHit;
   const artGate=new Promise(resolve=>{releaseArt=resolve;});
+  const layoutGate=new Promise(resolve=>{releaseLayout=resolve;});
+  const layoutRequested=new Promise(resolve=>{layoutHit=resolve;});
   let committed;
   try{
     const theme=c.removed?'roshan':c.theme;
@@ -50,6 +63,7 @@ async function test(browser,url,c,index){
           if(c.legacyMode||c.removed)localStorage.setItem(base+'theme',JSON.stringify(c.theme));
           if(!c.legacyMode)localStorage.setItem(base+'state-v2',JSON.stringify({version:1,values:{theme:c.legacyColor?'custom':c.theme},removed:c.removed?['theme']:[]}));
         }
+        if(c.layout)localStorage.setItem('roshan.layout.v1',c.layout);
         if(c.legacyColor)localStorage.setItem(legacy,c.legacyColor);
         else if(c.main)localStorage.setItem(prefs,JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}));
         else if(c.broken)localStorage.setItem(prefs,'invalid');
@@ -57,34 +71,52 @@ async function test(browser,url,c,index){
     },{c,prefs,legacy});
     await context.route('**/seed',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>seed</title>'}));
     await context.route('**/assets/roshan.js',async r=>{await artGate;await r.continue();});
+    await context.route('**/assets/layout.js',async r=>{layoutHit();await layoutGate;await r.continue();});
     const page=await context.newPage(), errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url+'seed');
-    const target=url+'Roshan.html?first-paint-test='+index+(c.chi?'&curriculum=chimishe':'')+'#home';
+    const target=url+'Roshan.html?first-paint-test='+index+(c.chi?'&curriculum=chimishe':'')+(c.hash||'#home');
     committed=page.goto(target,{waitUntil:'commit',timeout:90000});
     await committed;
-    await page.locator('header.top').waitFor({state:'visible'});
+    await page.locator('header.top').waitFor({state:'attached'});
     await page.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
-    const first=await sample(page);
+    const first=await sample(page), early=await frame(page);
     assert.equal(await page.evaluate(()=>typeof window.App),'undefined','core loaded before first sample');
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),prefs),c.legacyColor?null:(c.main?JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}):c.broken?'invalid':null),'early rendering wrote appearance settings');
     pending.get(String(index))();pending.delete(String(index));
     await page.waitForFunction(()=>Boolean(window.App),{},{timeout:90000});
     const core=await sample(page);
     releaseArt();
+    await layoutRequested;
+    await page.waitForFunction(()=>document.querySelector('#brand-title')?.textContent==='Roshan',undefined,{timeout:90000});
+    const intermediate=await frame(page);
+    releaseLayout();
     await page.waitForLoadState('domcontentloaded',{timeout:90000});
     await page.locator('#appearance-dialog').waitFor({state:'attached'});
-    const final=await sample(page);
+    const final=await sample(page), settled=await frame(page);
     console.log(c.label,c.os,theme,c.legacyColor?'legacy':custom?'custom':'default',JSON.stringify({first,core,final}));
     if(custom){
       const expected=palette.derive(theme,c.main||c.legacyColor,c.accent).variables;
       assert.deepEqual(final,{theme,custom:true,background:expected['--bg'],accent:expected['--accent']});
     }else assert.equal(final.theme,theme);
+    console.log('Visible startup stages',JSON.stringify({early,intermediate,settled}));
+    for(const f of [early,intermediate]){
+      assert.equal(f.startup,true,'stable startup surface is missing');
+      assert.equal(f.header||f.content||f.menu||f.search,false,'unfinished interface was visible');
+    }
+    const wantedLayout=c.layout|| (c.label==='phone'?'mobile':'desktop');
+    assert.equal(settled.startup,false,'startup surface was left open');
+    assert.equal(settled.layout,wantedLayout);
+    assert.equal(settled.menu,wantedLayout==='mobile');
+    assert.equal(settled.search,wantedLayout==='desktop');
+    assert.equal(settled.header&&settled.content,true);
+    if(c.hash)assert.equal(new URL(page.url()).hash,c.hash,'deep link was lost');
+    if(c.hash==='#quiz/reading')assert.equal(await page.locator('#reading-seconds-picker').isVisible(),true,'initial reading route was not ready');
     assert.deepEqual(first,final,'first painted palette differs from settled palette');
     assert.deepEqual(core,final,'core initialization changed the palette');
     assert.deepEqual(errors,[]);
   }finally{
-    pending.get(String(index))?.();pending.delete(String(index));releaseArt();await context.close();
+    pending.get(String(index))?.();pending.delete(String(index));releaseArt();releaseLayout();await context.close();
   }
 }
 async function offlineReload(browser,url){
@@ -110,13 +142,32 @@ async function offlineReload(browser,url){
     const bg=palette.derive('roshan',main,accent).variables['--bg'];
     assert.equal((await sample(page)).background,bg);
     assert.equal(await page.evaluate(()=>window.firstRenderedPalette),bg);
+    assert.equal((await frame(page)).startup,false);
+    assert.equal((await frame(page)).menu,true);
     console.log('Phone: custom Roshan palette survives offline reload with its service worker.');
+  }finally{await context.close();}
+}
+async function failedLoad(browser,url){
+  const context=await browser.newContext({serviceWorkers:'block'});
+  try{
+    await context.route('**/assets/layout.js',r=>r.abort());
+    const page=await context.newPage();
+    await page.goto(url+'Roshan.html#home',{waitUntil:'domcontentloaded',timeout:90000});
+    assert.equal((await frame(page)).startup,true);
+    assert.equal((await frame(page)).header,false);
+    const retry=page.locator('#roshan-startup-retry');
+    assert.equal(await retry.isVisible(),true);
+    await context.unroute('**/assets/layout.js');
+    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:90000}),retry.click()]);
+    assert.equal((await frame(page)).header,true);
+    assert.equal((await frame(page)).startup,false);
+    console.log('Missing layout script: one retry surface, then recovered without clearing data.');
   }finally{await context.close();}
 }
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const url='http://127.0.0.1:'+server.address().port+prefix;
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
-  try{for(const [i,c] of cases.entries())await test(browser,url,c,i);await offlineReload(browser,url);}
+  try{for(const [i,c] of cases.entries())await test(browser,url,c,i);await offlineReload(browser,url);await failedLoad(browser,url);}
   finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
