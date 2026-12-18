@@ -152,8 +152,32 @@
     }},discard.textContent);
     discard.replaceWith(button);
   }
+  // The card contains playback, speech and information controls. Treat
+  // them as independent controls, alongside the existing Reveal button.
+  function describePracticeCard(){
+    const card=document.querySelector('#main > .flash');
+    if(!card)return;
+    const question=card.querySelector(':scope > .q');
+    const front=card.querySelector(':scope > .front');
+    const answer=card.querySelector(':scope > .back');
+    if(!question||!front||!answer)return;
+    question.id='practice-prompt';
+    front.id='practice-front';
+    answer.id='practice-answer';
+    card.setAttribute('role','group');
+    card.removeAttribute('aria-label');
+    card.setAttribute('aria-labelledby',question.id+' '+front.id);
+    card.setAttribute('aria-describedby',answer.hidden?'practice-reveal':answer.id);
+    if(answer.hidden)card.setAttribute('aria-keyshortcuts','Space Enter');
+    // Reveal replaces the focused element. Keep the answer reachable
+    // before the next Tab, without moving focus away from another control.
+    else if(document.activeElement===document.body&&!document.querySelector('dialog[open]')){
+      card.focus({preventScroll:true});
+    }
+  }
   function presentation(route){
     catalogControls();
+    describePracticeCard();
     document.title='Roshan';document.getElementById('brand-title').textContent='Roshan';
     document.querySelector('.mark').innerHTML=icon;
     if((route?route.view:location.hash.slice(1).split('/')[0])!=='home'||document.querySelector('.roshan-welcome'))return;

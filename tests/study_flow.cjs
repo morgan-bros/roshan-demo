@@ -236,6 +236,35 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function practiceCard(browser,url){
+  const context=await blankContext(browser);
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    await nav(p,'#practice');await click(p,'[data-direction="listen"]');
+    await click(p,'#practice-start');await visible(p,'.flash .ear');
+    const card=p.locator('#main > .flash');
+    assert.equal(await card.getAttribute('role'),'group','Practice wraps real controls in a button');
+    assert.equal(await card.getAttribute('aria-describedby'),'practice-reveal');
+    assert.equal(await card.getAttribute('aria-keyshortcuts'),'Space Enter');
+    assert.equal(await card.locator('.back').isVisible(),false);
+    await click(p,'.flash .ear');
+    assert.equal(await card.locator('.back').isVisible(),false,'playing audio revealed the answer');
+    await card.focus();await p.keyboard.press('Space');await visible(p,'#practice-known');
+    assert.equal(await card.getAttribute('role'),'group');
+    assert.equal(await card.getAttribute('aria-label'),null);
+    assert.equal(await card.getAttribute('aria-describedby'),'practice-answer');
+    assert.equal(await card.getAttribute('aria-keyshortcuts'),null);
+    assert(await card.locator('#practice-answer').isVisible());
+    assert(await card.evaluate(e=>e===document.activeElement),'Focus fell out of the revealed card.');
+    await p.keyboard.press('Tab');
+    assert(await card.locator('.ear').evaluate(e=>e===document.activeElement),'Play must stay keyboard accessible.');
+    await p.keyboard.press('Enter');
+    assert(await card.locator('#practice-answer').isVisible());
+    assert.equal(await progress(p),'{}');
+    assert.deepEqual(errors,[]);
+    console.log('Practice names its question and revealed answer and keeps audio independent.');
+  }finally{await context.close();}
+}
 async function checkContrast(browser,url){
   const context=await blankContext(browser);
   try{
@@ -364,6 +393,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='card')await practiceCard(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='contrast')await checkContrast(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='discard'){
       await discardPractice(browser,base+'#home',phones['short phone']);
