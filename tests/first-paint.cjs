@@ -90,6 +90,19 @@ async function test(browser,url,c,index){
         inline:!startup.querySelector('img,video,iframe,[src],use,image,link'),motion:startup.getAnimations({subtree:true}).length};
     });
     assert.deepEqual(art,{art:4,inside:true,inline:true,motion:0},'startup art must fit and work without downloads or motion');
+    const scene=prefix=>new Promise(resolve=>{
+      const svg=document.querySelector(prefix);
+      const geom=[...svg.children].filter(el=>el.localName!=='defs').map(el=>el.outerHTML.replaceAll('#startup-','#'));
+      const names=[...new Set([...svg.outerHTML.matchAll(/url\(#([^\)]+)\)/g)].map(m=>m[1]))].sort();
+      const refs=Object.fromEntries(names.map(name=>{
+        const node=document.getElementById(name);
+        return [name.replace(/^startup-/,''),node&&{type:node.localName,stops:[...node.querySelectorAll('stop')].map(stop=>getComputedStyle(stop).stopColor)}];
+      }));
+      resolve({size:svg.getAttribute('viewBox'),geom,refs});
+    });
+    const opening=await page.evaluate(scene,'#roshan-startup .startup-window');
+    assert.equal(Object.keys(opening.refs).length,8,'opening illustration lost an SVG definition');
+    assert.ok(Object.values(opening.refs).every(Boolean),'opening art is not self-contained');
     assert.equal(await page.evaluate(()=>typeof window.App),'undefined','core loaded before first sample');
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),prefs),c.legacyColor?null:(c.main?JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}):c.broken?'invalid':null),'early rendering wrote appearance settings');
     pending.get(String(index))();pending.delete(String(index));
@@ -103,6 +116,10 @@ async function test(browser,url,c,index){
     await page.waitForLoadState('domcontentloaded',{timeout:90000});
     await page.locator('#appearance-dialog').waitFor({state:'attached'});
     const final=await sample(page), settled=await frame(page);
+    if(!c.hash){
+      const home=await page.evaluate(scene,'.roshan-welcome .roshan-art');
+      assert.deepEqual(opening,home,'the opening illustration differs from Home geometry or themed gradient colors');
+    }
     console.log(c.label,c.os,theme,c.legacyColor?'legacy':custom?'custom':'default',JSON.stringify({first,core,final}));
     if(custom){
       const expected=palette.derive(theme,c.main||c.legacyColor,c.accent).variables;
@@ -153,6 +170,28 @@ async function offlineReload(browser,url){
     assert.equal(await page.evaluate(()=>window.firstRenderedPalette),bg);
     assert.equal((await frame(page)).startup,false);
     assert.equal((await frame(page)).menu,true);
+    const icons=await page.evaluate(async()=>{
+      const manifestURL=new URL(document.querySelector('link[rel="manifest"]').href);
+      const manifest=await (await fetch(manifestURL)).json();
+      if(manifest.id!=='./Roshan.html'||manifest.start_url!=='./Roshan.html#home')throw Error('App identity or launch URL changed');
+      const assets=manifest.icons.concat({src:document.querySelector('link[rel="apple-touch-icon"]').href,purpose:'apple'});
+      return Promise.all(assets.map(async icon=>{
+        const r=await fetch(new URL(icon.src,manifestURL));
+        if(!r.ok)throw Error('Missing cached icon: '+icon.src);
+        const img=await createImageBitmap(await r.blob());
+        const c=document.createElement('canvas');c.width=c.height=img.width;
+        const pen=c.getContext('2d');pen.drawImage(img,0,0);
+        const cornerAlpha=pen.getImageData(0,0,1,1).data[3];
+        return [img.width,img.height,icon.purpose,cornerAlpha];
+      }));
+    });
+    assert.deepEqual(icons,[[192,192,'any',0],[512,512,'any',0],[512,512,'maskable',255],[180,180,'apple',255]],'icons did not survive offline or mask padding changed');
+    const cdp=await context.newCDPSession(page);
+    const result=await cdp.send('Page.getInstallabilityErrors');
+    // A fresh Playwright context can be incognito on some Chromium builds.
+    // Keep it isolated, and fail on every app defect, not the profile restriction.
+    const appErrors=result.installabilityErrors.filter(error=>error.errorId!=='in-incognito');
+    assert.deepEqual(appErrors,[],'Chromium found an app installation blocker');
     console.log('Phone: custom Roshan palette survives offline reload with its service worker.');
   }finally{await context.close();}
 }
