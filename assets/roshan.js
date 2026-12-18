@@ -111,6 +111,25 @@
   let paused=App.store.get('roshanWallpaperStatic',false)===true;
   function updateMotion(){const staticMode=document.documentElement.dataset.theme!=='roshan'||paused||reduce.matches;document.documentElement.dataset.wallpaper=staticMode?'static':'live';motion.setAttribute('aria-pressed',String(staticMode));motion.disabled=reduce.matches;motion.textContent=reduce.matches?'Motion reduced':paused?'Resume wallpaper':'Pause wallpaper';motion.title=reduce.matches?'Your system reduced-motion preference keeps the artwork still.':'Keep the sunrise still or gently animated.';}
   motion.addEventListener('click',()=>{paused=!paused;App.store.set('roshanWallpaperStatic',paused);updateMotion();});reduce.addEventListener('change',updateMotion);updateMotion();new MutationObserver(updateMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  // Opt in through the existing shared picker's data attribute. Despite
+  // the legacy name, it only registers a select. The original input and
+  // change handlers still own curriculum navigation and source filtering.
+  function catalogControls(){
+    for(const id of ['curriculum','source-index-type']){
+      const select=document.getElementById(id);
+      if(!select||select.hasAttribute('data-roshan-recording-picker'))continue;
+      select.dataset.roshanRecordingPicker='catalog';
+      if(id==='source-index-type'){
+        // Clear sets select.value directly, without firing input or change.
+        const clear=select.parentElement.querySelector('button.ghost');
+        clear?.addEventListener('click',()=>select.dispatchEvent(new Event('input')));
+      }
+    }
+    // The visible Import button opens the OS chooser. Skip the transparent
+    // file input on Tab so keyboard focus never vanishes between buttons.
+    const file=document.getElementById('tx-file');
+    if(file)file.tabIndex=-1;
+  }
   // The Home hero is rendered before presentation hooks run. Replace only
   // its one-click Practice discard, leaving Resume and other modes alone.
   function guardPracticeDiscard(){
@@ -134,6 +153,7 @@
     discard.replaceWith(button);
   }
   function presentation(route){
+    catalogControls();
     document.title='Roshan';document.getElementById('brand-title').textContent='Roshan';
     document.querySelector('.mark').innerHTML=icon;
     if((route?route.view:location.hash.slice(1).split('/')[0])!=='home'||document.querySelector('.roshan-welcome'))return;

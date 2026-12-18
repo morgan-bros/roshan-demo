@@ -21,10 +21,58 @@ const popup=p=>p.locator('.roshan-select-dialog[open]');
 const vocPopup=p=>p.locator('.vocabulary-picker-dialog[open]:not(.roshan-select-dialog)');
 const assertVisible=async loc=>loc.waitFor({state:'visible',timeout:qaTimeout});
 const assertClosed=async loc=>loc.waitFor({state:'hidden',timeout:qaTimeout});
+// Scan what was rendered, independently of the named picker test cases.
+// Hidden backing selects and layout/theme mirrors are not user controls.
+async function inventory(p){
+  const report=await p.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    // Sample settled colors after a theme switch, including hovered buttons.
+    const colors=document.getAnimations().filter(a=>a instanceof CSSTransition&&['color','background-color'].includes(a.transitionProperty));
+    await Promise.allSettled(colors.map(a=>a.finished));
+    const shown=e=>!!e?.getClientRects().length && getComputedStyle(e).visibility==='visible' && getComputedStyle(e).opacity!=='0';
+    const issues=[],app=[],system=[],mirrors=[];
+    const label=e=>e.getAttribute('aria-label')||e.labels?.[0]?.textContent.trim()||e.id||e.name||e.innerText?.trim().slice(0,48)||e.tagName;
+    const key=e=>location.hash+' / '+(e.closest('dialog')?.id||'page')+' / '+label(e);
+    const sample=document.createElement('span');
+    sample.style.cssText='position:absolute;visibility:hidden;background:var(--surface);color:var(--ink)';
+    document.body.append(sample);
+    const color=getComputedStyle(sample);
+    const surface=color.backgroundColor,ink=color.color;
+    sample.style.background='var(--surface-2)';
+    const secondary=color.backgroundColor;
+    sample.remove();
+    for(const e of document.querySelectorAll('select,input[list],[role=combobox],[role=listbox],[aria-haspopup=listbox],.vocabulary-picker-trigger,input[type=file],input[type=color]')){
+      if(e.type==='file'){
+        const button=e.id==='tx-file'?document.getElementById('tx-import-file'):
+          [...e.closest('.reading-storage-note')?.querySelectorAll('button')||[]].find(b=>b.textContent.trim()==='Preview reading backup');
+        if(!shown(e)&&!shown(button))continue;
+        if(shown(e)||!shown(button)||!button.textContent.trim()||![surface,secondary].includes(getComputedStyle(button).backgroundColor)||
+           (!e.hidden&&e.tabIndex>=0))issues.push(key(e)+' missing themed file trigger or hidden tab stop');
+        else system.push(key(button));
+      }else if(!shown(e)){
+        if(e.tagName==='SELECT')mirrors.push(key(e));
+      }else if(e.type==='color'){
+        const output=e.closest('fieldset')?.querySelector('output');
+        if(!e.labels?.length||!shown(output)||output.textContent.toLowerCase()!==e.value||
+           getComputedStyle(e).backgroundColor!==secondary)issues.push(key(e)+' missing color label, value or theme');
+        else system.push(key(e));
+      }else if(e.matches('button.vocabulary-picker-trigger[aria-haspopup=dialog]')){
+        const style=getComputedStyle(e);
+        if(!e.querySelector('span')?.textContent.trim()||!e.getAttribute('aria-label')||style.color!==ink||
+           ![surface,secondary].includes(style.backgroundColor))issues.push(key(e)+' missing label, value or theme');
+        else app.push(key(e));
+      }else issues.push(key(e)+' unclassified visible picker');
+    }
+    return {app,system,mirrors,issues};
+  });
+  assert.deepEqual(report.issues,[],'Picker inventory on '+p.url()+' '+report.issues.join(', '));
+  return report;
+}
 const chooseRoute=async(p,hash,marker)=>{
   await p.evaluate(hash=>{location.hash=hash;},hash);
   await p.waitForFunction(hash=>location.hash===hash,hash);
   if(marker) await assertVisible(p.locator(marker));
+  await inventory(p);
 };
 const click=async loc=>{await assertVisible(loc);await loc.click();};
 const value=(p,id)=>backing(p,id).inputValue();
@@ -53,6 +101,7 @@ async function popupAppearance(d,theme){
 }
 async function open(p,id,theme){
   const b=live(p,id);await click(b);
+  await inventory(p);
   const d=popup(p);await assertVisible(d);const backdrop=await popupAppearance(d,theme);
   assert.equal(await b.getAttribute('aria-expanded'),'true');
   assert.equal(await d.getByRole('heading',{level:2}).count(),1);
@@ -77,6 +126,27 @@ async function cancel(p,id,theme){
   assert.equal(await value(p,id),previous);
   assert.equal(await p.evaluate(()=>document.activeElement.id),id+'-picker');
 }
+async function catalog(p,theme){
+  const id='source-index-type';
+  await chooseRoute(p,'#sources','#source-index-count');
+  assert.equal(await backing(p,id).isVisible(),false,'source filter bypassed the themed picker');
+  const total=await p.locator('#source-index-count').innerText();
+  await cancel(p,id,theme);
+  const type=await backing(p,id).evaluate(s=>[...s.options].find(o=>o.value!=='all'&&!o.disabled).value);
+  await pick(p,id,theme,type);
+  assert.notEqual(await p.locator('#source-index-count').innerText(),total);
+  await click(p.locator('.source-index-filters button.ghost'));
+  assert.equal(await value(p,id),'all');
+  assert.equal(await live(p,id).locator('span').first().textContent(),'All lesson types');
+  assert.equal(await p.locator('#source-index-count').innerText(),total);
+  assert(await p.locator('.source-index-filters input').evaluate(e=>e===document.activeElement));
+  await chooseRoute(p,'#home','#home-stats');
+  const menu=p.locator('.layout-menu');
+  if(!await live(p,'curriculum').isVisible())await click(menu);
+  await cancel(p,'curriculum',theme);
+  assert.equal(await value(p,'curriculum'),'wlc');
+  if(await menu.isVisible())await click(menu);
+}
 async function themeChange(p,current,next){
   await chooseRoute(p,'#settings','#st-color-theme-picker');
   const {d,backdrop}=await open(p,'st-color-theme',current);
@@ -96,7 +166,22 @@ async function settings(p,theme,profile){
   await pick(p,'st-persian-font',theme,font);
   assert.equal(await p.locator('html').getAttribute('data-persian-font'),font);
   assert.equal(await p.locator('input#tx-file[type="file"]').count(),1);
+  await p.locator('#tx-import-file').focus();
+  await p.keyboard.press('Tab');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'tx-paste-toggle','hidden file control captured keyboard focus');
+  const file=p.waitForEvent('filechooser');
+  await click(p.locator('#tx-import-file'));
+  const chooser=await file;
+  assert.equal(await chooser.element().getAttribute('id'),'tx-file');
+  await chooser.setFiles([]);
   assert.equal(await p.locator('input#appearance-main[type="color"]').count(),1);
+  const {d}=await open(p,'st-color-theme',theme);
+  const index=await backing(p,'st-color-theme').evaluate(s=>[...s.options].find(o=>o.value==='customize').index);
+  await click(d.locator('[data-picker-option="'+index+'"]'));
+  const colors=p.locator('#appearance-dialog[open]');await assertVisible(colors);
+  assert.equal((await inventory(p)).system.filter(k=>k.includes('appearance-dialog')).length,2);
+  await p.keyboard.press('Escape');await assertClosed(colors);
+  await p.waitForFunction(()=>document.activeElement.id==='st-color-theme-picker');
   return font;
 }
 async function tutorial(p,theme,profile){
@@ -118,6 +203,11 @@ async function tutorial(p,theme,profile){
 }
 async function reading(p,theme,savedFont){
   await chooseRoute(p,'#quiz/reading','#reading-seconds-picker');
+  const backups=p.locator('.reading-storage-note > summary').first();
+  await click(backups);
+  const scan=await inventory(p);
+  assert(scan.system.includes('#quiz/reading / page / Preview reading backup'),'missing reading backup file trigger');
+  await click(backups);
   const summary=p.locator('.reading-font-shortcut summary');
   const state=await summary.evaluate(s=>s.parentElement.open);
   if(!state)await click(summary);
@@ -177,7 +267,7 @@ async function vocabulary(p,theme){
   for(const mode of ['study','practice','quiz']){
     await chooseRoute(p,'#'+mode,'#'+mode+'-set-picker');
     await click(live(p,mode+'-set'));
-    const d=vocPopup(p);await assertVisible(d);await popupAppearance(d,theme);
+    const d=vocPopup(p);await assertVisible(d);await popupAppearance(d,theme);await inventory(p);
     const target=await value(p,mode+'-set')==='week:1'?'week:2':'week:1';
     await click(d.locator('[data-vocabulary-scope="'+target+'"]'));
     await assertClosed(d);assert.equal(await value(p,mode+'-set'),target);
@@ -202,6 +292,7 @@ async function offline(p,theme){
   await pick(p,ids[2],theme,'chi-2-1');
   await backing(p,ids[2]).evaluate(s=>{s.disabled=true;});
   await p.waitForFunction(id=>document.getElementById(id+'-picker').disabled,ids[2]);
+  await inventory(p);
   await backing(p,ids[2]).evaluate(s=>{s.disabled=false;});
   await p.waitForFunction(id=>!document.getElementById(id+'-picker').disabled,ids[2]);
   // Selecting the same choice must not reset dependent selections.
@@ -225,8 +316,9 @@ async function testProfile(browser,url,label,profile){
       await lesson(p,theme);
       await vocabulary(p,theme);
       await offline(p,theme);
+      await catalog(p,theme);
       assert.deepEqual(await p.evaluate(()=>App.progress),{},'picker changes graded words');
-      console.log(label+' '+theme+': theme/display/font, nested Quick Start, reading timer/font, lesson/recording, 3 vocabulary modes, nested 3-level Offline');
+      console.log(label+' '+theme+': theme/display/font, nested Quick Start, reading timer/font, lesson/recording, 3 vocabulary modes, nested 3-level Offline, source filter and curriculum');
     }
     assert.equal(backgrounds.size,3,'the three theme modes did not paint different menu surfaces');
     const chi=await context.newPage();chi.on('pageerror',e=>errors.push(e.stack||e.message));
