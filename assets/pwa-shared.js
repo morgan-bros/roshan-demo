@@ -1,7 +1,7 @@
 /* Shared, scoped constants for the published Roshan browser edition. */
 (() => {
   'use strict';
-  const shellVersion = '2026.12.18-recording-alert-1';
+  const shellVersion = '2026.12.18-practice-text-size-1';
   // An app-only deploy bumps shellVersion, not packVersion.
   const packVersion = 'november-2026-original-recordings-1';
   const audioCount = 14371;

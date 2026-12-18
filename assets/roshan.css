@@ -1,3 +1,7 @@
+@media(max-width:700px){
+  main#main:has(>.flash){padding-bottom:max(160px,calc(var(--practice-bar-height,10rem) + 10px))}
+}
+
 /* Let short phones use the available width for playback diagnostics. */
 body>.toast.recording-notice{
   width:max-content;max-width:min(34rem,calc(100% - 12px));padding:.35rem .66rem;
