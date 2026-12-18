@@ -114,6 +114,15 @@ async function study(p){
   await assertVisibleInWidth(p,'#study-change-set');
   await click(p,'#study-intro-skip-all');
   await click(p,'#study-option-0');await visible(p,'.study-feedback');
+  // Playback is scheduled after feedback renders. Wait for its saved
+  // marker when applicable, then compare the entire snapshot unchanged.
+  await p.waitForFunction(()=>{
+    const study=App.store.get('study',null),s=study?.session;
+    if(!s?.cur?.recorded)return false;
+    const term=App.membershipRow(s.base[s.pos][0],study.pass.dayKey);
+    return study.prefs.feedbackAudio===false||!App.hasAudio(term)||
+      s.audio?.feedback===s.id+':'+s.phase+':'+s.pos;
+  });
   const before=await sessionSnapshot(p,'study');
   const graded=await progress(p);assert.notEqual(graded,'{}');
   assert.equal(before.pass.dayKey,set);assert.equal(before.session.results.length,1);
