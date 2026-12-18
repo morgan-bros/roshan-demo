@@ -12,23 +12,37 @@ are not part of this web edition. Vazirmatn is distributed with its
 
 ## Install and use offline
 
-Open the real Roshan page while online and give the offline app setup time to finish.
-The **Offline** menu shows when the app is ready and offers installation instructions.
-In Chromium, use **Install Roshan** when available; on iPhone or iPad, open Roshan
-in Safari and use **Share > Add to Home Screen**.
+In Chromium, open **Offline** and choose **Install Roshan** when available.
+On iPhone or iPad, open Roshan in Safari and use **Share > Add to Home Screen**.
 
-The approximately 74 MB app shell is prepared independently of the audio.
-Reading and the app open offline after that preparation. To listen offline, explicitly
-select **Download all audio** in the Offline menu. It prepares all 14,371 original
-recordings (about 849 MB), verifies each file, and resumes from saved files after
-a pause, closed tab, or connection problem. Keep the tab open while downloading.
-Use a reliable connection and adequate device storage. Test offline before relying
-on it: clearing site data or browser storage eviction can remove offline files.
-External dictionary and source links still need internet access.
+Open Roshan online in the browser or installed app you plan to use offline.
+In the compact layout, open **Menu → Offline**. On desktop, open **Offline**.
+Wait for **Study pages ready offline in this browser**. Roshan saves the
+study pages and Reading (about 74 MB for the main page) separately from
+pronunciation recordings.
 
-Removing only downloaded audio does not delete study progress. A UI update replaces
-only the app-shell cache, not the completed audio pack. A future app-shell release
-must bump the shell version in \`assets/pwa-shared.js\`; the audio pack version and
+To save audio for just one week or chapter, follow these steps.
+
+1. Open **Audio collection**. On a new device, **All recordings** is selected
+   at first. For a WLC week, choose **19-week course**. For the other
+   curriculum, choose **ChiMiShe**.
+2. Under **Week or section**, choose the week or section you need. For a
+   smaller ChiMiShe set, choose a **Chapter or module** when available.
+3. Check the selection and remaining size before choosing
+   **Download selected audio**. For example, Week 18 has 202 recordings
+   (about 32 MB). Choose **All recordings** only if you want the full set of
+   14,371 (about 849 MB).
+4. Keep Roshan open until your selection says **Ready offline**. If interrupted,
+   reopen **Offline** and choose **Resume download**. Roshan verifies each
+   recording and keeps the files already saved.
+
+Before leaving Wi-Fi, disconnect and reopen Roshan. Open your lesson and play
+a recording. Clearing site data or browser storage eviction can remove saved
+files. External dictionary and source links still need internet access.
+
+Removing only downloaded audio does not delete study progress. A UI update
+replaces only the app-shell cache and keeps your downloaded recordings.
+A future app-shell release must bump the shell version in `assets/pwa-shared.js`; the audio pack version and
 index should change only if the actual recording set changes.
 
 ## Mobile update
