@@ -469,3 +469,168 @@
   parser.observe(document.body, {childList: true});
   document.addEventListener('DOMContentLoaded', () => parser.disconnect(), {once: true});
 })();
+
+// Reading Evidence Mode. A voluntary second look at five scored passages.
+// This exercise only reads the published passages and the existing review.
+// Its notes and choices live in the dialog and never touch a study record.
+(() => {
+  'use strict';
+  const {el} = App;
+  // Question -> key, close alternative, and the distinction to explain.
+  const contrasts = {
+    37: [0, 3, 'The museum considered replacing the cover. The patches already told a story about the owner. Nothing says the museum repaired the cover or that other repairs were impossible.'],
+    38: [2, 1, 'The expenses belong to the owner’s log. The ad promised trouble-free use. Neither item gives a bill for factory repairs or museum restoration.'],
+    39: [3, 0, 'He still prefers rare cars. Reading the log shows curiosity about this ordinary car without reversing that preference.'],
+    40: [1, 2, 'The comparison starts when the computer is switched on, so it already counts electricity in use. It overlooks the work done before that moment.'],
+    41: [0, 1, 'Cooling adds to the server’s demand for power. The author never ranks it against other causes of damage. The server illustrates when replacement might make sense.'],
+    42: [2, 3, 'A book cover offers a clue. Electricity use is one such clue. Production, repair and disposal can still change the decision.'],
+    253: [2, 0, 'The players wait for directions from someone who has yet to arrive. The passage gives no conflicting assignments from the coach.'],
+    254: [0, 1, 'The coach asks the two players to say what they saw. There is no suggestion that their plan needs to be kept from the captain.'],
+    255: [1, 0, 'The captain watches for a few minutes and returns. He now asks teammates to propose a solution before he gives directions.'],
+    262: [3, 2, 'The people at the back struggle with the pace set at the front. That contrast tells us who bears the cost. It says nothing about who wants the summit more.'],
+    263: [2, 0, 'The two hikers return on a designated route with the assistant guide. The group can split up while the guide still provides supervision.'],
+    264: [3, 0, 'When a hiker finally understands the gesture, the guide says an earlier question about shoes and fatigue might have helped. Better care might attract less attention.'],
+    283: [1, 2, 'A string broke and the leader waited for a player. The delay tells us how the group helped, without saying the next piece was hard to play.'],
+    284: [3, 0, 'The microphone made some sounds seem closer than others. Turning everything up or down cannot undo that balance.'],
+    285: [1, 3, 'Both versions carry editing notes. The longer one goes into the archive with context. Even that recording reflects where the microphone stood.']
+  };
+  // Additional, verbatim clues for inferences that draw on two details.
+  // Each pair labels the existing review highlight and its other premise.
+  const paired = {
+    41: ['The qualification', 'The server example', 'سروری که پیوسته کار می‌کند و برق زیادی برای خود و تجهیزات خنک‌کننده‌اش می‌خواهد، شاید پس از مقایسهٔ دقیق، نامزد مناسبی برای تعویض باشد.'],
+    255: ['His new responsibility', 'The experience the team still needs', 'سرعت تصمیم‌گیری فوراً بهتر نشد و در مسابقهٔ مهم همچنان به تجربهٔ او نیاز داشتند.'],
+    263: ['Supervision on the way back', 'How the group reassessed its limits', 'در محل استراحت، راهنما از همه خواست زمان باقی‌مانده و توان خود را دوباره بسنجند.'],
+    264: ['Why good care may go unnoticed', 'What the guide could have asked sooner', 'راهنما پاسخ داد که هنوز می‌شد زودتر دربارهٔ کفش‌ها و خستگی پرسید.'],
+    283: ['What the pause meant', 'What caused the delay', 'در آن می‌شد شنید که چگونه رهبر گروه پس از پاره شدن سیم یک ساز، آغاز قطعهٔ بعد را عقب انداخت تا نوازنده آماده شود.'],
+    285: ['How both versions were labeled', 'Why the two versions were kept', 'گروه تصمیم گرفت نسخهٔ ویرایش‌شده را برای معرفی منتشر کند و ضبط بلندتر را همراه با توضیح اتفاق آن شب در آرشیو بگذارد.']
+  };
+  const ids = [13, 14, 85, 88, 95];
+  const quote = text => el('p', {class:'fa evidence-quote', lang:'fa', dir:'rtl'}, text);
+  const button = (text, action, props={}) => el('button', {type:'button', onclick:action, ...props}, text);
+  let bank;
+  function exercise(id) {
+    if (!bank) {
+      const source = document.getElementById('reading-highlight-data');
+      if (!source || App.speedReading.contentId !== 'reading-speed-practice-1-v1') return;
+      bank = {passages:App.speedReading.content.passages.filter(p => ids.includes(p.id)),
+        notes:JSON.parse(source.textContent).passages};
+    }
+    const p = bank.passages.find(p => p.id === id);
+    if (!p || p.questions.length !== 3) return;
+    const items = [], cuts = new Set([0, p.passageFa.length]), ranges = [];
+    for (const q of p.questions) {
+      const [key, other, why] = contrasts[q.number] || [];
+      const excerpts = bank.notes[id]?.questions.find(note => note.number === q.number)?.excerpts;
+      if (q.answer !== key || !q.options[other] || key === other || excerpts?.length !== 1) return;
+      const pair = paired[q.number];
+      const clues = pair ? [[pair[0], excerpts[0]], [pair[1], pair[2]]] : [['Evidence in the review', excerpts[0]]];
+      for (const [, span] of clues) {
+        const start = p.passageFa.indexOf(span), end = start + span.length;
+        if (!span || start < 0 || start !== p.passageFa.lastIndexOf(span)) return;
+        ranges.push([start, end]);
+        cuts.add(start);
+        cuts.add(end);
+      }
+      items.push({q, clues, foil:q.options[other], why});
+    }
+    // One set of accessible targets for all three questions. Preserve the
+    // entire text in order and never cut inside a highlighted phrase.
+    for (const m of p.passageFa.matchAll(/[.؟!]»?(?=\s|$)/gu)) {
+      const pos = m.index + m[0].length;
+      if (!ranges.some(([a,b]) => a < pos && pos < b)) cuts.add(pos);
+    }
+    const edges = Array.from(cuts).sort((a,b) => a-b);
+    const parts = edges.slice(1).map((end,i) => p.passageFa.slice(edges[i],end).trim()).filter(Boolean);
+    if (items.every(item => item.clues.every(([, span]) => parts.includes(span)))) return {p, items, parts};
+  }
+  function open(opener, {p, items, parts}) {
+    if (document.querySelector('dialog[open]') || !opener.isConnected) return;
+    let i = 0, chosen = '', draft = '';
+    const title = el('h2', {id:'evidence-title', tabindex:'-1'});
+    const content = el('div', {class:'evidence-content'});
+    const actions = el('div', {class:'evidence-actions'});
+    const dialog = el('dialog', {id:'evidence-dialog', 'aria-labelledby':title.id},
+      el('div', {class:'evidence-top'}, title, button('Close', () => dialog.close())), content, actions);
+    opener.parentElement.append(dialog);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (opener.isConnected) opener.focus({preventScroll:true});
+    }, {once:true});
+    function step(label, body, buttons) {
+      title.textContent = 'Evidence Mode · '+(i+1)+' of '+items.length;
+      content.replaceChildren(el('p', {class:'meta'}, p.title), el('h3', {tabindex:'-1'}, label), ...body);
+      actions.replaceChildren(...buttons);
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = content.scrollTop = 0;
+      content.querySelector('h3').focus({preventScroll:true});
+    }
+    function choose() {
+      const {q, clues} = items[i];
+      const next = button('Explain your choice', explain, {class:'primary', disabled:!chosen});
+      const field = el('fieldset', {}, el('legend', {}, clues.length > 1 ? 'Select one Persian clue. You’ll compare it with two clues from the passage.' : 'Select the Persian words that best support this answer.'));
+      for (const part of parts) {
+        const radio = el('input', {type:'radio', name:'evidence', autocomplete:'off',
+          onchange:() => { chosen = part; next.disabled = false; }});
+        radio.checked = chosen === part;
+        field.append(el('label', {class:'evidence-line', dir:'rtl'}, radio,
+          el('span', {class:'fa', lang:'fa'}, part)));
+      }
+      step(q.prompt, [el('p', {class:'evidence-answer'}, el('strong', {}, 'Correct answer '), q.options[q.answer]), field], [next]);
+      if (chosen) field.querySelector(':checked').closest('label').scrollIntoView({block:'nearest'});
+    }
+    function explain() {
+      const {q, foil} = items[i];
+      const note = el('textarea', {id:'evidence-note', rows:3, dir:'auto', autocomplete:'off', spellcheck:'false'});
+      note.value = draft;
+      note.addEventListener('input', () => { draft = note.value; });
+      step('Why does this other answer fall short?', [
+        el('p', {}, q.prompt), el('p', {class:'evidence-foil'}, foil),
+        el('strong', {}, 'Your evidence'), quote(chosen),
+        el('label', {for:note.id}, 'Say it to yourself or type a note here. Notes disappear when you move on or close.'), note
+      ], [button('Change evidence', choose), button('Compare reasoning', compare, {class:'primary'})]);
+    }
+    function compare() {
+      const {clues, foil, why} = items[i], last = i === items.length-1;
+      const found = clues.some(([, span]) => chosen === span);
+      step(clues.length > 1 ? 'How the clues fit together' : found ? 'You found the highlighted words' : 'Compare these two selections', [
+        ...(found ? [] : [el('strong', {}, 'Your evidence'), quote(chosen)]),
+        ...clues.map(([label, span]) => el('div', {class:'evidence-clue'},
+          el('strong', {}, label + (chosen === span ? ' · Your selection' : '')), quote(span))),
+        ...(draft.trim() ? [el('strong', {}, 'Your explanation'), el('p', {dir:'auto', class:'evidence-draft'}, draft)] : []),
+        el('h4', {}, 'Why this choice falls short'), el('p', {class:'evidence-foil'}, foil),
+        el('p', {class:'evidence-why'}, why)
+      ], [button('Try again', choose), button(last ? 'Back to review' : 'Next question', () => {
+        if (last) return dialog.close();
+        i++; chosen = ''; draft = ''; choose();
+      }, {class:'primary'})]);
+    }
+    choose();
+  }
+  function mount() {
+    const main = document.getElementById('main');
+    if (!main?.querySelector('.reading-result .reading-score') || !App.speedReading) return;
+    const state = App.speedReading.state;
+    if (!state.review || state.active || state.activeSession) return;
+    for (const id of ids) {
+      const review = main.querySelector('#reading-source-review-'+id)?.previousElementSibling;
+      if (!review?.matches('.reading-review') || review.previousElementSibling?.matches('.evidence-offer')) continue;
+      const lesson = exercise(id);
+      if (!lesson) continue;
+      const opener = button('Try Evidence Mode', () => open(opener, lesson), {
+        id:'evidence-open-'+id, 'aria-haspopup':'dialog', 'aria-describedby':'evidence-tip-'+id});
+      review.before(el('div', {class:'evidence-offer'}, opener,
+        el('span', {class:'meta', id:'evidence-tip-'+id}, 'Find Persian evidence and explain a close alternative. Your score stays the same.')));
+    }
+  }
+  // Reading repaints #main between stages without always changing routes.
+  const observer = new MutationObserver(mount);
+  function sync() {
+    observer.disconnect();
+    const main = document.getElementById('main');
+    if (!main || location.hash !== '#quiz/reading') return;
+    observer.observe(main, {childList:true});
+    mount();
+  }
+  App.onRender.push(sync);
+  document.addEventListener('DOMContentLoaded', sync, {once:true});
+})();

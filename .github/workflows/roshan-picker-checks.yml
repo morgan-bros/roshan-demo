@@ -12,6 +12,7 @@ on:
       - 'tests/pickers.cjs'
       - 'tests/first-paint.cjs'
       - 'tests/reading-options.cjs'
+      - 'tests/reading-evidence.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +36,7 @@ jobs:
             /tests/pickers.cjs
             /tests/first-paint.cjs
             /tests/reading-options.cjs
+            /tests/reading-evidence.cjs
           sparse-checkout-cone-mode: false
       - name: Install the Chromium test runner
         run: |
@@ -42,6 +44,8 @@ jobs:
           npx --no-install playwright install --with-deps chromium
       - name: Check Reading choice lengths and displayed wording
         run: node tests/reading-options.cjs . --browser
+      - name: Practice Reading evidence after scoring
+        run: node tests/reading-evidence.cjs .
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
       - name: Verify startup artwork, offline icons and app installation
