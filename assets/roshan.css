@@ -176,3 +176,49 @@ kbd.study-shortcut,kbd.mode-shortcut{opacity:1}
 .catalog-bar .roshan-select-trigger{width:auto;max-width:100%}
 .source-index-filters .roshan-select-trigger{width:100%;min-width:0}
 @media(max-width:600px){.catalog-bar .roshan-select-trigger{width:100%}}
+
+/* Optional, ungraded Reading evidence review. */
+.evidence-offer{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem 1rem;margin:1rem 0;padding:1rem;border:1px solid var(--line);background:var(--surface);border-radius:1rem}
+.evidence-offer>span{flex:1 1 15rem}
+.evidence-offer>button{min-height:44px;color:var(--accent-soft-ink);background:var(--accent-soft);border-color:var(--line-strong)}
+#evidence-dialog{
+  inset:0;margin:auto;padding:0;box-sizing:border-box;max-width:none;width:min(46rem,calc(100% - 1rem));
+  max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);overflow:auto;overscroll-behavior:contain;
+  color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:1rem;
+  box-shadow:0 16px 64px #01061955;line-height:1.5;overflow-wrap:anywhere
+}
+#evidence-dialog::backdrop{background:#040c1cb3}
+html:has(#evidence-dialog[open]){overflow:hidden}
+#evidence-dialog[open]{display:flex;flex-direction:column}
+#evidence-dialog :is(.evidence-top,.evidence-actions){display:flex;flex:none;align-items:center;gap:.5rem 1rem;justify-content:space-between;padding:.75rem 1rem}
+#evidence-dialog .evidence-top{border-bottom:1px solid var(--line);flex-wrap:wrap}
+#evidence-dialog .evidence-top button{flex:none;margin-left:auto;padding:.5em .8em;overflow-wrap:normal}
+#evidence-dialog h2{font-size:1.04rem;line-height:1.35;margin:0;flex:1 1 5em;min-width:min-content;overflow-wrap:normal}
+#evidence-dialog h3{margin:.25rem 0 .9rem;font-size:1.2rem;line-height:1.4;outline:none}
+#evidence-dialog h4{margin:1rem 0 .5rem;font-size:1rem}
+#evidence-dialog .evidence-content{overflow:auto;min-height:6rem;padding:1rem;overscroll-behavior:contain}
+#evidence-dialog p{margin:0 0 .8rem}
+#evidence-dialog :is(.evidence-answer,.evidence-foil,.evidence-quote){padding:.75rem .9rem;background:var(--surface-2);border-radius:.65rem}
+#evidence-dialog :is(.evidence-answer,.evidence-quote){background:var(--accent-soft);color:var(--accent-soft-ink)}
+#evidence-dialog .evidence-quote{margin-top:.5rem}
+#evidence-dialog .evidence-answer strong{display:block;margin-bottom:.15em}
+#evidence-dialog .fa{font-size:1.3rem;line-height:1.85}
+#evidence-dialog :is(fieldset,legend){margin:0;padding:0;border:none;min-width:0;max-width:100%}
+#evidence-dialog legend{font-weight:600}
+#evidence-dialog .evidence-line{display:flex;align-items:center;gap:.75rem;margin-top:.6rem;padding:.5rem .75rem;min-height:44px;border:1px solid var(--line);border-radius:.75rem;cursor:pointer;color:var(--ink)}
+#evidence-dialog .evidence-line input{flex:none;width:1.18rem;height:1.18rem;min-height:0;margin:0;accent-color:var(--accent)}
+#evidence-dialog .evidence-line:has(:checked){background:var(--accent-soft);color:var(--accent-soft-ink);border-color:var(--accent)}
+#evidence-dialog .evidence-line:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#evidence-dialog [for=evidence-note]{font-size:1rem;color:var(--ink-2);display:block;margin-bottom:.5rem}
+#evidence-note{display:block;box-sizing:border-box;width:100%;resize:vertical;min-height:4.5rem;padding:.75rem;font:inherit;background:var(--surface-2);color:var(--ink);border:1px solid var(--line-strong);border-radius:.75rem}
+#evidence-note:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#evidence-dialog .evidence-draft{white-space:pre-wrap}
+#evidence-dialog .evidence-actions{flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--line)}
+#evidence-dialog button{min-height:44px;max-width:100%;white-space:normal}
+@media(max-width:480px){
+  #evidence-dialog :is(.evidence-actions,.evidence-top){gap:8px;padding:10px}
+  #evidence-dialog .evidence-actions button{flex:1 0 6.5em;padding:.55em .4em}
+  #evidence-dialog .evidence-content{padding:14px}
+  #evidence-dialog :is(.evidence-quote,.evidence-answer,.evidence-foil,.evidence-line){padding:10px}
+}
+@media(max-height:28rem){#evidence-dialog[open]{display:block}#evidence-dialog .evidence-content{overflow:visible}}
