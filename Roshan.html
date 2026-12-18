@@ -10,7 +10,15 @@
 <script src="assets/custom-palette.js"></script>
 <script src="assets/custom-theme.js"></script>
 <script>window.RoshanCustomTheme?.bootstrap?.(document);</script>
-<style>html{background-color:var(--bg,#061636)}</style>
+<script>document.documentElement.setAttribute('data-roshan-starting','');</script>
+<style>
+html{background-color:var(--bg,#061636)}
+#roshan-startup{display:none}
+html[data-roshan-starting] body > :not(#roshan-startup){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+html[data-roshan-starting] #roshan-startup{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:.65rem;padding:1.5rem;background:var(--bg,#061636);color:var(--ink,#f7f3eb);text-align:center;font:1rem/1.5 system-ui,sans-serif}
+#roshan-startup strong{font-size:1.35rem;letter-spacing:.02em}
+#roshan-startup a{color:inherit;text-decoration:underline}
+</style>
 <link rel="stylesheet" href="assets/pwa.css">
 <script src="assets/pwa-shared.js"></script>
 <script src="assets/pwa.js"></script>
@@ -1351,6 +1359,7 @@ main>.quiz-card:not(.study-question) .qfoot>.keys{display:none}
 </style>
 </head>
 <body>
+<div id="roshan-startup" role="status"><strong>Roshan</strong><span id="roshan-startup-status">Opening Roshan…</span><a id="roshan-startup-retry" href="" hidden>Try again</a></div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="top-inner">
@@ -7665,6 +7674,23 @@ if (App.initTutorial) App.initTutorial();
   observer.observe(root,{attributes:true,attributeFilter:['data-theme','data-layout','data-persian-font']});
   all();
 })();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const root=document.documentElement, startup=document.getElementById('roshan-startup');
+  // All startup modules and the initial route have run. Do not wait for fonts,
+  // recording downloads, the service worker, or a minimum splash duration.
+  if(window.App && root.dataset.layout && document.getElementById('main')?.childElementCount){
+    root.removeAttribute('data-roshan-starting');
+    startup.remove();
+  }else{
+    document.getElementById('roshan-startup-status').textContent='Roshan could not finish opening.';
+    const retry=document.getElementById('roshan-startup-retry');
+    retry.href=location.href;
+    retry.hidden=false;
+    retry.addEventListener('click',e=>{e.preventDefault();location.reload();});
+  }
+},{once:true});
 </script>
 </body>
 </html>
