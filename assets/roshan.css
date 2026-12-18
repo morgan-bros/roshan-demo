@@ -222,3 +222,35 @@ html:has(#evidence-dialog[open]){overflow:hidden}
   #evidence-dialog :is(.evidence-quote,.evidence-answer,.evidence-foil,.evidence-line){padding:10px}
 }
 @media(max-height:28rem){#evidence-dialog[open]{display:block}#evidence-dialog .evidence-content{overflow:visible}}
+
+/* Short session preview and self-paced practice. */
+#home-plan{min-height:44px}
+.short-plan{width:min(100%,40rem);margin:1rem auto;padding:clamp(15px,3.5vw,30px);overflow-wrap:anywhere}
+.short-plan h1{margin:0 0 .7rem;font-size:clamp(1.55rem,4vw,2rem);line-height:1.2;outline:none}
+.short-plan :is(.plan-course,.plan-actions,.plan-length){display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;margin:.8rem 0}
+.short-plan .plan-course{justify-content:space-between;color:var(--ink-2)}
+.short-plan button{min-height:44px;white-space:normal;max-width:100%}
+.short-plan .plan-length{gap:.4em}
+.short-plan .plan-length button{flex:1 0 4.25em;padding:.5em}
+.short-plan [data-minutes][aria-pressed=true]{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.short-plan .meta{color:var(--ink-2);margin:.65rem 0}
+.short-plan .plan-counts{font-weight:650;margin:.8rem 0}
+.short-plan #plan-start{width:100%;min-height:50px}
+.short-plan details{border-top:1px solid var(--line)}
+.short-plan summary{min-height:44px;cursor:pointer;line-height:1.4;padding:.8em .35em;font-weight:600;color:var(--ink)}
+.short-plan summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.short-plan .plan-list{margin:1rem 0;border-bottom:1px solid var(--line)}
+.short-plan ol{margin:0 0 .8rem;padding:0 0 0 2rem}
+.short-plan li{margin:.2em 0;padding-inline-start:.35em}
+.short-plan li .fa{font-size:1.32rem;line-height:1.8}
+.short-plan li .meta{margin-left:.65rem}
+.short-plan .plan-audio-note{background:var(--surface-2);color:var(--ink-2);padding:.8rem;border-radius:.75rem}
+.short-plan progress{display:block;width:100%;height:.6rem;accent-color:var(--accent)}
+.short-plan .plan-task{padding:1.1em .85em;background:var(--surface-2);border-radius:1rem;margin:1rem 0;text-align:center}
+.short-plan .plan-task p{margin:0}
+.short-plan .plan-task .plan-persian{padding:.45em 0;font-size:clamp(1.85rem,5vw,2.45rem);line-height:1.7}
+.short-plan .plan-task[data-kind=read] .plan-persian{font-size:1.55rem;line-height:1.95}
+.short-plan .plan-meaning{font-size:1.15rem;font-weight:600}
+.short-plan #plan-play{margin:.8rem 0}
+.short-plan .plan-actions button{flex:1 1 6.5em;min-height:48px}
+.short-plan .plan-end{margin-top:.9rem}
