@@ -1,4 +1,13 @@
-/* Roshan preview: the original Light and Dark rules remain in index.html. */
+/* Light secondary text appears on the page, cards and inset surfaces.
+   Custom palettes continue to supply their own inline variables. */
+:root[data-theme="light"]{--muted:#5b695f}
+:root[data-theme="light"] button.st-danger:not(.solid):hover:enabled{background:var(--surface)}
+/* The generic hover rule must keep the Got it button's contrasting foreground/background pair. */
+.answer-row button.got:hover:enabled{background:var(--accent);border-color:var(--ink)}
+/* Shortcuts are readable text. Quiz playback uses a separate surface for its key. */
+kbd.study-shortcut,kbd.mode-shortcut{opacity:1}
+#quiz-play>kbd.mode-shortcut{color:var(--ink)}
+
 :root[data-theme="roshan"]{
   color-scheme:dark;
   --bg:#061636;--surface:#0f2440;--surface-2:#142e4c;--line:#385274;--line-strong:#6f8ba8;
