@@ -127,6 +127,12 @@ async function offline(browser) {
     const cache = await caches.open(RoshanPwa.names(new URL('./',location.href)).audioCache);
     await cache.delete(file);
   },clip);
+  // Viewing a saved plan during a temporary loss of audio is read-only.
+  await page.evaluate(() => {location.hash='#plan';});
+  await page.locator('#plan-start').waitFor();
+  assert.equal(await page.locator('[data-kind=listen]').count(),0);
+  assert.deepEqual(await planned(),first,'Preview must leave the saved plan intact');
+  await click('plan-home');
   await click('home-plan'); await page.locator('#plan-task').waitFor();
   assert.deepEqual(await planned(),first.filter(x => x.kind !== 'listen'));
   assert.deepEqual(errors,[]);

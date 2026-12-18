@@ -843,6 +843,9 @@
       const next = new URL(location.href);
       next.searchParams.set('curriculum', A.isChimishe ? 'wlc' : 'chimishe');
       next.hash = '#plan/'+minutes;
+      // WebKit can cancel requests before firing pagehide. Invalidate this
+      // preview now so its late results cannot rewrite the saved course.
+      release();
       location.assign(next.href);
     }
     function preview() {
@@ -856,7 +859,8 @@
           el('ol',{}, group.map(({id}) => el('li', {}, fa(name(id)),
             kind === 'listen' ? el('span',{class:'meta'},clips.get(id).stored?'Saved':'Ready for this visit') : null)))));
       }
-      const status = !items.length ? 'No due or new words right now. Your future reviews stay on schedule.' :
+      const status = !items.length ? (saved ? 'No remaining steps are available here. Try again when connected.' :
+        'No due or new words right now. Your future reviews stay on schedule.') :
         [count('due')+' due', count('fresh')+' new', count('listen')+' recordings', count('read')+' sentences'].join(' · ');
       const start = btn('plan-start', saved ? 'Resume plan' : 'Start '+lesson(minutes), () => {
         if (!here() || !start.isConnected) return;
@@ -865,6 +869,8 @@
       },true);
       const nodes = [el('p',{class:'plan-counts',role:'status'},status)];
       if (items.length) {
+        if (saved && items.length < saved.steps.length-saved.index)
+          nodes.push(el('p',{class:'meta'},'Resuming now will skip unavailable steps. You can come back when connected.'));
         nodes.push(start,el('p',{class:'meta'},saved ? 'Remaining steps on this device.' :
           'Oldest due first, then unrated words in course order. Only word ratings affect progress.'));
         if (!count('listen') && !saved) nodes.push(el('p',{class:'plan-audio-note'},'No recordings ready. For offline listening, save a week or chapter in Offline.'));
@@ -896,10 +902,16 @@
           plan = {...saved,steps:[...saved.steps.slice(0,saved.index),...available]};
           if (available.length !== slice.length) {
             plan.shown = saved.shown && available[0] === slice[0];
-            A.store.set(key,plan);
-            A.toast('Skipped unavailable material. Word progress is unchanged.');
+            // Previewing a plan never changes it. A learner can leave for a
+            // different course or return when the missing audio is available.
+            if (auto) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+              if (serial !== generation || !here()) return;
+              if (!available.length) return finish();
+              A.store.set(key,plan);
+              A.toast('Skipped unavailable material. Word progress is unchanged.');
+            }
           }
-          if (!available.length) return finish();
           if (auto) return answer();
         } else {
           plan = {catalog:A.catalogId, dataset:A.datasetIdentity, reset:stamp(), minutes, index:0, shown:false,
@@ -932,6 +944,10 @@
     const s = current();
     hero.append(btn('home-plan',s ? 'Resume '+lesson(s.minutes) : '10-minute plan', () => A.go(s ? '#plan/resume' : '#plan')));
   }
+  window.addEventListener('pagehide',() => release());
+  window.addEventListener('pageshow',e => {
+    if (e.persisted && A.parseRoute().view === 'plan') A.render();
+  });
   A.shortPlan = {current, course};
   A.views.plan = planView;
   A.onRender.push(route => {
