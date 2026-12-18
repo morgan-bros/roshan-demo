@@ -1,0 +1,72 @@
+name: Roshan release checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/roshan-offline-pilot.yml'
+      - 'tests/**'
+      - 'Roshan.html'
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'pwa-*.json'
+      - 'sw.js'
+      - 'assets/**'
+      - 'fonts/**'
+      - 'media/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            /Roshan.html
+            /assets/
+            /fonts/
+            /index.html
+            /manifest.webmanifest
+            /pwa-audio-scopes.json
+            /pwa-media-index.json
+            /sw.js
+            /tests/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Test release policy
+        run: python -B -m unittest discover -s tests -p 'test_release_versions.py' -v
+      - name: Check candidate cache versions
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+        run: python tests/release_versions.py "$BASE_COMMIT" HEAD
+      - name: Replay a cached recording across the candidate update
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_dir="$(mktemp -d)"
+          git show "$BASE_COMMIT:assets/pwa-shared.js" > "$base_dir/pwa-shared.js"
+          git show "$BASE_COMMIT:sw.js" > "$base_dir/sw.js"
+          node tests/audio_update.cjs "$base_dir/pwa-shared.js" "$base_dir/sw.js" assets/pwa-shared.js sw.js
+      - name: Set up Chromium tests
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Exercise the Offline menu
+        run: |
+          mkdir -p offline-evidence
+          set -o pipefail
+          python tests/offline_menu.py . --artifacts offline-evidence | tee offline-evidence/result.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: roshan-offline-menu-evidence
+          path: offline-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
