@@ -111,10 +111,33 @@
   let paused=App.store.get('roshanWallpaperStatic',false)===true;
   function updateMotion(){const staticMode=document.documentElement.dataset.theme!=='roshan'||paused||reduce.matches;document.documentElement.dataset.wallpaper=staticMode?'static':'live';motion.setAttribute('aria-pressed',String(staticMode));motion.disabled=reduce.matches;motion.textContent=reduce.matches?'Motion reduced':paused?'Resume wallpaper':'Pause wallpaper';motion.title=reduce.matches?'Your system reduced-motion preference keeps the artwork still.':'Keep the sunrise still or gently animated.';}
   motion.addEventListener('click',()=>{paused=!paused;App.store.set('roshanWallpaperStatic',paused);updateMotion();});reduce.addEventListener('change',updateMotion);updateMotion();new MutationObserver(updateMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  // The Home hero is rendered before presentation hooks run. Replace only
+  // its one-click Practice discard, leaving Resume and other modes alone.
+  function guardPracticeDiscard(){
+    const saved=App.session;
+    if(!saved||saved.finished||saved.pos>=saved.queue.length)return;
+    const actions=document.querySelectorAll('#main > .hero > .actions > button');
+    const discard=Array.from(actions).find(b=>b.textContent.trim()==='Discard');
+    if(!discard)return;
+    const valid=()=>button.isConnected&&App.parseRoute().view==='home'&&App.session===saved;
+    const button=App.el('button',{type:'button',id:'practice-discard',onclick:()=>{
+      App.modeKeys.requestEnd({mode:'practice',opener:button,valid,onConfirm:()=>{
+        if(!App.sync.checkWritable())return;
+        if(!App.store.transaction({session:null}).ok){
+          App.toast('Could not discard Practice. Your saved place was kept.');
+          return;
+        }
+        for(const restore of App.onRestore)restore(['session']);
+        App.render();
+      }});
+    }},discard.textContent);
+    discard.replaceWith(button);
+  }
   function presentation(route){
     document.title='Roshan';document.getElementById('brand-title').textContent='Roshan';
     document.querySelector('.mark').innerHTML=icon;
     if((route?route.view:location.hash.slice(1).split('/')[0])!=='home'||document.querySelector('.roshan-welcome'))return;
+    guardPracticeDiscard();
     const welcome=document.createElement('section');welcome.className='roshan-welcome';welcome.setAttribute('aria-label','Roshan, From Words to Understanding');
     welcome.innerHTML='<div><p class="eyebrow">Your Persian study companion</p><h1 class="roshan-wordmark" dir="ltr"><bdi lang="en">Roshan</bdi><bdi class="roshan-persian" lang="fa" dir="rtl">روشن</bdi></h1><p class="roshan-subtitle">From Words to Understanding</p><p class="welcome-detail">A familiar place to practice, discover connections, and keep learning.</p></div>'+artwork;
     document.getElementById('main').prepend(welcome);

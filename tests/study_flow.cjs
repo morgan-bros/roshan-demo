@@ -236,6 +236,37 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function discardPractice(browser,url,settings){
+  const context=await browser.newContext(settings);
+  try {
+    const {p,errors}=await firstVisit(context,url);
+    await nav(p,'#practice'); await click(p,'#practice-start');
+    await click(p,'#practice-reveal'); await click(p,'#practice-known');
+    await p.waitForFunction(()=>App.store.get('session',null)?.pos===1);
+    const saved=await sessionSnapshot(p,'session'), graded=await progress(p);
+    assert.notEqual(graded,'{}');
+    await nav(p,'#home');
+    const discard=p.getByRole('button',{name:'Discard',exact:true});
+    const dialog=p.getByRole('dialog',{name:'End this Practice session?'});
+    for(const method of ['escape','cancel','confirm']){
+      await discard.click();
+      assert.deepEqual(await sessionSnapshot(p,'session'),saved,'opening Discard must keep the queue');
+      await dialog.waitFor({state:'visible'});
+      const cancel=dialog.getByRole('button',{name:'Keep practicing'});
+      assert(await cancel.evaluate(e=>e===document.activeElement));
+      if(method==='confirm') await dialog.getByRole('button',{name:'End session'}).click();
+      else if(method==='cancel') await cancel.click();
+      else await p.keyboard.press('Escape');
+      await dialog.waitFor({state:'hidden'});
+      if(method!=='confirm') await p.waitForFunction(()=>document.activeElement?.id==='practice-discard');
+      await p.reload({waitUntil:'domcontentloaded',timeout:90000});
+      assert.deepEqual(await sessionSnapshot(p,'session'),method==='confirm'?null:saved);
+      assert.equal(await progress(p),graded);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Practice discard preserves queue on dismissal and grades after explicit confirmation.');
+  } finally {await context.close();}
+}
 async function upgrade(browser,url){
   old=true;
   const ctx=await blankContext(browser),{p,errors}=await firstVisit(ctx,url);
@@ -300,6 +331,10 @@ async function upgrade(browser,url){
         assert.deepEqual(errors,[]);
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
+    }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='discard'){
+      await discardPractice(browser,base+'#home',phones['short phone']);
+      await discardPractice(browser,base+'?curriculum=chimishe#home',desktop);
     }
     if(baseline&&(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='upgrade')) await upgrade(browser,base+'#home');
   }finally{await browser.close();server.close();}
