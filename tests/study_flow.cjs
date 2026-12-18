@@ -245,6 +245,37 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function recordingNotice(browser,url,phone){
+  const context=await browser.newContext({...phone,viewport:{width:320,height:548},serviceWorkers:'block'});
+  try{
+    await context.route('**/media/**',route=>route.fulfill({status:503}));
+    const {p,errors}=await firstVisit(context,url);
+    for(const mode of ['practice','quiz']){
+      await nav(p,'#'+mode);await click(p,'[data-direction="listen"]');
+      await click(p,'#'+mode+'-start');
+      await p.waitForFunction(()=>App.audio.error&&
+        /Check (?:your )?connection/i.test(document.querySelector('body > .toast')?.textContent||''));
+      await visible(p,'body > .toast');
+      await p.evaluate(()=>document.fonts.ready);
+      const target=p.locator(mode==='practice'?'#practice-reveal':'#quiz-option-3');
+      await target.scrollIntoViewIfNeeded();
+      await p.evaluate(()=>new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))));
+      const center=await target.evaluate(e=>{
+        const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+        return {x,y,hit:e.contains(document.elementFromPoint(x,y))};
+      });
+      assert(center.hit,mode+' warning covers the next action');
+      await p.touchscreen.tap(center.x,center.y);
+      await visible(p,mode==='practice'?'#practice-known':'#quiz-next');
+      await p.evaluate(()=>App.toast('Independent message'));
+      assert.equal(await p.locator('body > .toast').innerText(),'Independent message');
+      await p.waitForFunction(()=>!document.querySelector('.recording-notice'));
+      await click(p,'#brand');await visible(p,'#home-stats');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('A failed recording leaves Practice Reveal and Quiz answers tappable.');
+  }finally{await context.close();}
+}
 async function delayedRecording(browser,url,phone){
   const context=await browser.newContext({...phone,serviceWorkers:'block'});
   try{
@@ -529,6 +560,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='notice')await recordingNotice(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='late')await delayedRecording(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='transfer')await transferDirections(browser,base+'?curriculum=chimishe#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='replay')await retryRecording(browser,base+'#home');

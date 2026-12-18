@@ -1,3 +1,11 @@
+/* Let short phones use the available width for playback diagnostics. */
+body>.toast.recording-notice{
+  width:max-content;max-width:min(34rem,calc(100% - 12px));padding:.35rem .66rem;
+  font-size:.86rem;line-height:1.3;border-radius:.75rem;text-align:center;
+  bottom:calc(10px + env(safe-area-inset-bottom))
+}
+body>.toast.recording-notice.compact{line-height:1.2;padding:.14rem .35rem}
+
 /* Reserve only the space that a real recording error needs before the
    controls. The thresholds follow the width of the exercise and text size,
    including enlarged text. A longer message can still wrap without clipping. */

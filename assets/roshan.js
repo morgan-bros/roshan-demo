@@ -236,18 +236,70 @@
       document.querySelector('[data-nav="settings"]')?.setAttribute('aria-current','page');
     }
   }
+  // Only shorten diagnostics when the full notice cannot fit between
+  // controls. The same element can later announce a non-audio message.
+  const compactRecordingErrors=new Map([
+    ['Audio could not be played. Check your connection and try again.','Check connection. Replay audio.'],
+    ['Recording not saved offline. Reconnect to Wi-Fi, then open Offline to download its audio pack.','Audio not saved. Use Offline.'],
+    ['This saved recording could not be played. Try replaying it.','Retry saved audio.'],
+    ['Audio could not be played offline.','Offline audio failed.'],
+    ['Audio could not be opened. Keep the media folder beside Roshan.html.','Check the media folder.']
+  ]);
+  const shortErrors=new Set(compactRecordingErrors.values());
+  function fitRecordingNotice(toast){
+    toast.style.removeProperty('bottom');
+    toast.classList.toggle('compact',shortErrors.has(toast.textContent));
+    const box=toast.getBoundingClientRect(),gap=4;
+    // Search from the bottom up, accounting for the fixed Practice bar.
+    // Never pass a tap through a message to a hidden grade or End button.
+    const controls=[...document.querySelectorAll('.top :is(a,button),#main button:enabled')]
+      .filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible')
+      .map(e=>e.getBoundingClientRect()).filter(r=>r.left<box.right&&r.right>box.left)
+      .sort((a,b)=>b.top-a.top);
+    let y=box.top;
+    for(const r of controls){
+      if(y<r.bottom+gap&&y+box.height>r.top-gap)y=r.top-gap-box.height;
+    }
+    if(y>=gap&&y<box.top)toast.style.bottom=(innerHeight-y-box.height)+'px';
+    if(y<gap&&compactRecordingErrors.has(toast.textContent))
+      toast.textContent=compactRecordingErrors.get(toast.textContent);
+  }
+  let noticeEvents;
+  function positionPlaybackError(toast){
+    const active=toast&&(compactRecordingErrors.has(toast.textContent)||shortErrors.has(toast.textContent));
+    if(toast)toast.classList.toggle('recording-notice',active);
+    if(!active){
+      toast?.style.removeProperty('bottom');
+      toast?.classList.remove('compact');
+      noticeEvents?.abort();noticeEvents=null;
+      return;
+    }
+    fitRecordingNotice(toast);
+    if(noticeEvents)return;
+    noticeEvents=new AbortController();
+    const options={signal:noticeEvents.signal,passive:true};
+    const update=()=>fitRecordingNotice(toast);
+    window.addEventListener('resize',update,options);
+    window.addEventListener('scroll',update,options);
+  }
   // Audio failures already have a live region inside the exercise. A second
   // floating announcement can cover Continue on short screens. Keep the
   // specific diagnosis inline, including the cache check that may arrive later.
-  let studyNotice;
-  function inlineStudyAudio(){
-    studyNotice?.disconnect();studyNotice=null;
+  let playbackNotice;
+  function watchRecordingNotices(){
+    playbackNotice?.disconnect();playbackNotice=null;
     const status=document.getElementById('study-audio-status');
-    if(!status||!document.querySelector('#study-play,#study-feedback-play'))return;
+    noticeEvents?.abort();noticeEvents=null;
+    const inline=status&&document.querySelector('#study-play,#study-feedback-play');
+    if(!inline&&!document.querySelector('#practice-play,#quiz-play')){
+      document.querySelector('body > .toast.recording-notice')?.remove();
+      return;
+    }
     let detail='';
     const track=()=>{
       const toast=document.querySelector('body > .toast[role="status"]');
-      if(toast)studyNotice.observe(toast,{childList:true});
+      if(toast)playbackNotice.observe(toast,{childList:true});
+      if(!inline)return positionPlaybackError(toast);
       if(!status.textContent){detail='';return;}
       if(toast&&/^(Audio could not be |Recording not saved offline\.|This saved recording could not be played\.)/.test(toast.textContent)){
         detail=toast.textContent.replace('Reconnect to Wi-Fi, then open Offline to download its audio pack.','Reconnect to Wi-Fi and open Offline.');
@@ -255,13 +307,13 @@
       }
       if(detail&&detail!==status.textContent)status.textContent=detail;
     };
-    studyNotice=new MutationObserver(track);
-    studyNotice.observe(document.body,{childList:true});
-    studyNotice.observe(status,{childList:true});
+    playbackNotice=new MutationObserver(track);
+    playbackNotice.observe(document.body,{childList:true});
+    if(inline)playbackNotice.observe(status,{childList:true});
     track();
   }
   function presentation(route){
-    inlineStudyAudio();
+    watchRecordingNotices();
     catalogControls();
     describeProgress();
     settingsDirections();
