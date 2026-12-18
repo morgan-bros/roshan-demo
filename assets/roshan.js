@@ -175,8 +175,38 @@
       card.focus({preventScroll:true});
     }
   }
+  // A course lesson is a week/day pair. The daily chart and Settings
+  // use calendar dates. Both already have the right data.
+  function describeProgress(){
+    const stats=document.getElementById('home-stats');
+    if(stats&&!App.isChimishe){
+      for(const label of stats.querySelectorAll('.stat > span')){
+        if(label.textContent==='days practiced')label.textContent='lessons practiced';
+      }
+    }
+    const today=document.querySelector('.st-today');
+    if(today){
+      const suffix=today.querySelector('.st-count')?.lastChild;
+      if(suffix?.nodeType===Node.TEXT_NODE&&suffix.data.endsWith(' answers')&&!suffix.data.endsWith(' graded answers')){
+        suffix.data=suffix.data.replace(/ answers$/,' graded answers');
+        const note=today.querySelector('.st-note');
+        if(note)note.append(' Study counts each term once per batch if you answer at least one of its questions.');
+      }
+      const chart=today.querySelector('.st-chart');
+      const label=chart?.getAttribute('aria-label');
+      if(label?.startsWith('Answers per day'))chart.setAttribute('aria-label',label.replace('Answers per day','Graded answers per day'));
+    }
+    const goal=document.getElementById('st-goal')?.closest('section');
+    if(goal){
+      const label=goal.querySelector('label[for="st-goal"]');
+      if(label)label.textContent='Graded answers per day';
+      const help=goal.querySelector('p.meta');
+      if(help)help.textContent='One graded answer a day keeps your streak. Each graded card counts in Practice and Quiz. Study counts a term once when you finish its first round. Skipping every question for a term earns no credit. Retries don’t count.';
+    }
+  }
   function presentation(route){
     catalogControls();
+    describeProgress();
     describePracticeCard();
     document.title='Roshan';document.getElementById('brand-title').textContent='Roshan';
     document.querySelector('.mark').innerHTML=icon;
