@@ -236,6 +236,35 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function progressLabels(browser,url){
+  const context=await blankContext(browser);
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    await nav(p,'#practice');await click(p,'#practice-start');
+    await click(p,'#practice-reveal');await click(p,'#practice-known');
+    await click(p,'#practice-change-set');await chooseSet(p,'practice','lesson:18:88');
+    await click(p,'#practice-start');
+    await p.locator('.vocabulary-replace').getByRole('button',{name:'Start new practice',exact:true}).click();
+    await click(p,'#practice-reveal');await click(p,'#practice-known');
+    const snapshot=await progress(p),daily=await sessionSnapshot(p,'daily');
+    assert.equal(Object.keys(daily).length,1);
+    assert.equal(Object.values(daily)[0].answers,2);
+    await nav(p,'#home');await visible(p,'#home-stats');
+    const stat=p.locator('#home-stats .stat').last();
+    assert.equal(await stat.locator('b').innerText(),'2');
+    assert.equal(await stat.locator('span').innerText(),'lessons practiced');
+    assert.equal(await p.locator('.st-count').innerText(),'2 of 30 graded answers');
+    assert.match(await p.locator('.st-streak').innerText(),/1-day streak/);
+    assert.match(await p.locator('.st-note').innerText(),/once per batch/);
+    await nav(p,'#settings');await visible(p,'#st-goal');
+    assert.equal(await p.locator('label[for="st-goal"]').innerText(),'Graded answers per day');
+    assert.match(await p.locator('#st-goal').evaluate(e=>e.closest('section').textContent),/One graded answer a day keeps your streak/);
+    assert.equal(await progress(p),snapshot);
+    assert.deepEqual(await sessionSnapshot(p,'daily'),daily);
+    assert.deepEqual(errors,[]);
+    console.log('Two lessons on one date. Two grades and a one-day streak.');
+  }finally{await context.close();}
+}
 async function practiceCard(browser,url){
   const context=await blankContext(browser);
   try{
@@ -393,6 +422,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='counts')await progressLabels(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='card')await practiceCard(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='contrast')await checkContrast(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='discard'){
