@@ -236,7 +236,32 @@
       document.querySelector('[data-nav="settings"]')?.setAttribute('aria-current','page');
     }
   }
+  // Audio failures already have a live region inside the exercise. A second
+  // floating announcement can cover Continue on short screens. Keep the
+  // specific diagnosis inline, including the cache check that may arrive later.
+  let studyNotice;
+  function inlineStudyAudio(){
+    studyNotice?.disconnect();studyNotice=null;
+    const status=document.getElementById('study-audio-status');
+    if(!status||!document.querySelector('#study-play,#study-feedback-play'))return;
+    let detail='';
+    const track=()=>{
+      const toast=document.querySelector('body > .toast[role="status"]');
+      if(toast)studyNotice.observe(toast,{childList:true});
+      if(!status.textContent){detail='';return;}
+      if(toast&&/^(Audio could not be |Recording not saved offline\.|This saved recording could not be played\.)/.test(toast.textContent)){
+        detail=toast.textContent.replace('Reconnect to Wi-Fi, then open Offline to download its audio pack.','Reconnect to Wi-Fi and open Offline.');
+        toast.remove();
+      }
+      if(detail&&detail!==status.textContent)status.textContent=detail;
+    };
+    studyNotice=new MutationObserver(track);
+    studyNotice.observe(document.body,{childList:true});
+    studyNotice.observe(status,{childList:true});
+    track();
+  }
   function presentation(route){
+    inlineStudyAudio();
     catalogControls();
     describeProgress();
     settingsDirections();
