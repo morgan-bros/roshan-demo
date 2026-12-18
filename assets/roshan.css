@@ -1,3 +1,14 @@
+/* Reserve only the space that a real recording error needs before the
+   controls. The thresholds follow the width of the exercise and text size,
+   including enlarged text. A longer message can still wrap without clipping. */
+.study-exercise-body:has(#study-play,#study-feedback-play){container:study-audio / inline-size}
+.study-exercise-body:has(#study-play,#study-feedback-play) #study-audio-status{
+  display:grid;align-items:center;margin-block:0;min-block-size:var(--recording-space,2lh)
+}
+@container study-audio (min-width:30rem){#study-audio-status{--recording-space:1lh}}
+@container study-audio (max-width:15rem){#study-audio-status{--recording-space:3lh}}
+@container study-audio (max-width:11rem){#study-audio-status{--recording-space:4lh}}
+
 /* Light secondary text appears on the page, cards and inset surfaces.
    Custom palettes continue to supply their own inline variables. */
 :root[data-theme="light"]{--muted:#5b695f}

@@ -245,6 +245,48 @@ async function waitWorker(p,shellVersion){
   }
   throw Error('Service worker shell never activated: '+shellVersion+'; '+JSON.stringify(await p.evaluate(()=>caches.keys())));
 }
+async function delayedRecording(browser,url,phone){
+  const context=await browser.newContext({...phone,serviceWorkers:'block'});
+  try{
+    const {p,errors}=await firstVisit(context,url);
+    // Hold each actual playback request until a learner could have aimed.
+    let hold;
+    const pending=()=>new Promise(resolve=>{hold=resolve;});
+    let request=pending();
+    await p.route('**/media/**',route=>hold(route));
+    async function check(selector){
+      const target=p.locator(selector);
+      await target.waitFor();await p.evaluate(()=>document.fonts.ready);
+      await target.scrollIntoViewIfNeeded();
+      await p.waitForFunction(()=>!!document.querySelector('#study-audio-status:empty'));
+      const before=await target.boundingBox();
+      assert(before);
+      const x=before.x+before.width/2,y=before.y+before.height/2;
+      const hit=()=>target.evaluate((el,[x,y])=>el.contains(document.elementFromPoint(x,y)),[x,y]);
+      assert(await hit(),selector+' was obscured before the response');
+      const route=await Promise.race([request,new Promise((_,reject)=>{
+        setTimeout(()=>reject(new Error('No recording request for '+selector)),7000).unref();
+      })]);
+      request=pending();
+      await route.fulfill({status:503});
+      await p.waitForFunction(()=>!!document.querySelector('#study-audio-status').textContent);
+      await visible(p,'#study-audio-status');
+      const after=await target.boundingBox();
+      assert(Math.abs(before.y-after.y)<1,selector+' moved after the late error');
+      assert(await hit(),selector+' lost its original touch target');
+      await p.waitForFunction(()=>document.querySelector('#study-audio-status')?.textContent.includes('Check your connection'));
+      assert.equal(await p.locator('body > .toast').count(),0);
+    }
+    await nav(p,'#study');await click(p,'[data-study-format="audio-en"]');
+    await click(p,'#study-start');await check('#study-intro-continue');
+    await click(p,'#study-intro-skip-all');await check('#study-skip');
+    await click(p,'#study-option-0');await check('#study-next');
+    await click(p,'#study-next');
+    await p.waitForFunction(()=>App.store.get('study',null).session.pos===1);
+    assert.deepEqual(errors,[]);
+    console.log('Late recording errors keep introduction, prompt and feedback controls in place.');
+  }finally{await context.close();}
+}
 async function transferDirections(browser,url){
   const context=await blankContext(browser);
   try{
@@ -487,6 +529,7 @@ async function upgrade(browser,url){
         console.log(name+suffix+': tutorial, three switch/resume/replace flows and progress backup'+(name==='desktop'?', completed Study starts without confirmation':''));
       }finally{await context.close();}
     }
+    if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='late')await delayedRecording(browser,base+'#home',phones['short phone']);
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='transfer')await transferDirections(browser,base+'?curriculum=chimishe#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='replay')await retryRecording(browser,base+'#home');
     if(!process.env.STUDY_PROFILE||process.env.STUDY_PROFILE==='counts')await progressLabels(browser,base+'#home');
