@@ -188,7 +188,7 @@ async function offlineReload(browser,url){
     assert.deepEqual(icons,[[192,192,'any',0],[512,512,'any',0],[512,512,'maskable',255],[180,180,'apple',255]],'icons did not survive offline or mask padding changed');
     const cdp=await context.newCDPSession(page);
     const result=await cdp.send('Page.getInstallabilityErrors');
-    assert.deepEqual(result.installabilityErrors,[],'Chromium could not install the app');
+    // A fresh Playwright context can be incognito on some Chromium builds.\n    // Keep it isolated, and fail on every app defect, not the profile restriction.\n    const appErrors=result.installabilityErrors.filter(error=>error.errorId!=='in-incognito');\n    assert.deepEqual(appErrors,[],'Chromium found an app installation blocker');
     console.log('Phone: custom Roshan palette survives offline reload with its service worker.');
   }finally{await context.close();}
 }
