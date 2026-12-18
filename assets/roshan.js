@@ -634,3 +634,313 @@
   App.onRender.push(sync);
   document.addEventListener('DOMContentLoaded', sync, {once:true});
 })();
+
+// A course-local, self-paced plan. It uses the normal word scheduler, but
+// never starts, replaces or advances an ordinary practice, quiz or Study queue.
+(() => {
+  'use strict';
+  const A = window.App, {el} = A;
+  const key = 'shortPlanV1', durations = [5, 10, 15];
+  const course = A.isChimishe ? 'DLI · ChiMishe' : 'WLC · 19 weeks';
+  const types = {due:'Due today', fresh:'New words', listen:'Listen', read:'Read in context'};
+  const btn = (id, text, action, primary=false) => el('button', {id, type:'button', class:primary?'primary':'', onclick:action}, text);
+  const fa = text => el('bdi', {class:'fa', lang:'fa', dir:'rtl'}, text);
+  const term = id => A.byKey.get(id);
+  const name = id => term(id).canonical_term || term(id).term;
+  const stamp = () => A.store.get('resetAt', null);
+  const lesson = minutes => minutes+'-minute plan';
+  const home = () => A.go('#home');
+  let release = () => {};
+  function current() {
+    const s = A.store.get(key, null);
+    if (!s || s.catalog !== A.catalogId || s.dataset !== A.datasetIdentity || s.reset !== stamp() ||
+        !durations.includes(s.minutes) || !Array.isArray(s.steps) || s.steps.length > 16*s.minutes/5 ||
+        !Number.isInteger(s.index) || s.index < 0 || s.index >= s.steps.length ||
+        !s.steps.every(x => x && Object.hasOwn(types, x.kind) && A.byKey.has(x.id))) return null;
+    return s;
+  }
+  function words(minutes) {
+    // Six due and six new per five minutes. Fill a shortage from the other
+    // group. Future reviews stay out of both, even when the plan is short.
+    const count = 12*minutes/5;
+    const due = A.uniqueTerms(A.dueTerms()).sort((a,b) => A.progressFor(a.id).due - A.progressFor(b.id).due);
+    const fresh = A.all.filter(r => !A.progressFor(r.id));
+    const n = Math.min(due.length, Math.max(count/2, count-fresh.length));
+    return [...due.slice(0,n).map(r => ({kind:'due', id:r.id})),
+      ...fresh.slice(0,count-n).map(r => ({kind:'fresh', id:r.id}))];
+  }
+  // The information panel holds its own parsed copy of a 39 MB JSON script.
+  // Read just the requested entries on demand. Ignore braces inside strings
+  // and omit examples if the source format or the term's identity changes.
+  function examples(ids, limit) {
+    const out = new Map();
+    const source = document.getElementById('information-notes')?.textContent || '';
+    const start = source.indexOf(JSON.stringify(A.catalogId)+':{');
+    if (start < 0) return out;
+    function entry(id) {
+      const key = JSON.stringify(id)+':{';
+      const pos = source.indexOf(key, start);
+      if (pos < 0) return;
+      const begin = pos+key.length-1;
+      const tokens = /"(?:\\.|[^"\\])*"|[{}]/g;
+      tokens.lastIndex = begin;
+      let depth = 0, token;
+      while ((token = tokens.exec(source))) {
+        if (token[0] === '{') depth++;
+        if (token[0] === '}' && --depth === 0) return JSON.parse(source.slice(begin,tokens.lastIndex));
+      }
+    }
+    for (const id of ids) {
+      if (out.size >= limit) break;
+      for (const member of A.aliasMembers(id)) {
+        const row = A.originalByKey.get(member), note = entry(member);
+        if (!note || !row || note.expectedTerm !== row.term || note.expectedDefinition !== row.definition ||
+            (note.expectedCanonicalTerm !== undefined && note.expectedCanonicalTerm !== row.canonical_term)) continue;
+        const x = note.learning_examples?.find(e => e.status === 'verified' &&
+          typeof e.fa === 'string' && e.fa.trim() && typeof e.en === 'string' && e.en.trim());
+        if (x) { out.set(id,{fa:x.fa,en:x.en}); break; }
+      }
+    }
+    return out;
+  }
+  // Retain only complete, verified bytes for this visit. Do not add to,
+  // remove from or repair the learner's saved recording packs here.
+  async function recordings(ids, limit, resume, signal) {
+    const ready = new Map(), cfg = window.RoshanPwa;
+    if (!cfg || !window.crypto?.subtle || !/^https?:$/.test(location.protocol) || !limit || !ids.length) return ready;
+    const root = new URL('./', location.href);
+    const path = r => A.hasAudio(r) && cfg.audioPath.test(r.audio_file) ? new URL(r.audio_file, root).href : null;
+    const saved = new Set();
+    let cache;
+    try {
+      const key = cfg.names(root).audioCache;
+      if (await caches.has(key)) {
+        cache = await caches.open(key);
+        for (const k of await cache.keys()) saved.add(k.url);
+      }
+    } catch { /* Offline storage can be unavailable in private windows. */ }
+    const pool = ids.map(term).filter(path);
+    // Prefer plan words. A saved week from elsewhere in the same course
+    // still gives the learner a useful listening exercise away from Wi-Fi.
+    const local = [...new Set([...pool, ...(resume ? [] : A.all)].filter(r => saved.has(path(r))))];
+    const chosen = resume ? pool : local.length ? local : pool.slice(0,limit);
+    let online = navigator.onLine;
+    // A controlling worker can serve the app even when navigator.onLine is
+    // stale. A HEAD request requires a live connection and reads no clip.
+    const remote = chosen.find(r => !saved.has(path(r)));
+    if (online && remote && navigator.serviceWorker?.controller) {
+      try { await fetch(path(remote), {method:'HEAD',signal,cache:'no-store',redirect:'error'}); }
+      catch { online = false; }
+    }
+    async function check(r) {
+      const url = path(r), stored = saved.has(url);
+      if (signal.aborted || (!stored && !online)) return;
+      try {
+        const res = stored ? await cache.match(url) : await fetch(url,{signal,cache:'no-store',redirect:'error'});
+        if (res?.status !== 200 || signal.aborted) return;
+        const bytes = await res.arrayBuffer();
+        const digest = await crypto.subtle.digest('SHA-256',bytes);
+        const hex = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
+        if (hex !== r.audio_sha256.toLowerCase()) return;
+        const type = cfg.mime[r.audio_file.split('.').pop()];
+        if (!type || !A.audio.canPlayType(type)) return;
+        return [r.id, {blob:new Blob([bytes],{type}),stored}];
+      } catch { /* A failed request cannot become a listening step. */ }
+    }
+    // If a saved clip has gone bad, try other saved clips without a full
+    // pack scan. Keep source order even when requests finish out of order.
+    for (let i=0; i<Math.min(chosen.length,limit*3) && ready.size<limit && !signal.aborted;) {
+      const batch = chosen.slice(i,i+limit-ready.size);
+      for (const item of await Promise.all(batch.map(check))) if (item) ready.set(...item);
+      i += batch.length;
+    }
+    return ready;
+  }
+  function planView(arg) {
+    release();
+    const main = document.getElementById('main');
+    const root = el('section', {class:'card short-plan', id:'short-plan'});
+    main.append(root);
+    const saved = current();
+    let minutes = saved?.minutes || (durations.includes(Number(arg)) ? Number(arg) : 10);
+    let plan, reads, clips, cancel, url, player, generation = 0;
+    const here = () => root.isConnected && A.parseRoute().view === 'plan';
+    function stop() {
+      if (player) { player.pause(); player.removeAttribute('src'); player = null; }
+      if (url) { URL.revokeObjectURL(url); url = null; }
+    }
+    release = () => { generation++; cancel?.abort(); stop(); };
+    function draw(title, ...nodes) {
+      stop();
+      const h = el('h1', {tabindex:'-1'}, title);
+      const label = el('p', {class:'eyebrow'}, course);
+      const heading = nodes[0]?.id === 'plan-course' ? el('div',{class:'plan-course'}, label, nodes.shift()) : label;
+      root.replaceChildren(heading, h, ...nodes);
+      h.focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:'instant'});
+    }
+    function finish() {
+      A.store.remove(key);
+      draw('Plan complete', el('p', {}, 'You finished the available practice. Your word ratings count toward future reviews.'),
+        el('div', {class:'plan-actions'}, btn('plan-home','Back to Home',home,true)));
+    }
+    function endPlan() {
+      const group = el('details', {class:'plan-end'}, el('summary', {}, 'End this plan early'),
+        el('p', {}, 'Word ratings stay saved. Only this plan’s remaining steps will be removed.'),
+        el('div', {class:'plan-actions'},
+          btn('plan-cancel','Keep this plan',() => {group.open = false; group.querySelector('summary').focus();}),
+          btn('plan-end','End plan',() => {A.store.remove(key); home();})));
+      return group;
+    }
+    function answer() {
+      const {steps,index,shown} = plan;
+      if (index >= steps.length) return finish();
+      const {id,kind} = steps[index], item = term(id), word = kind === 'due' || kind === 'fresh';
+      const example = reads.get(id), clip = clips.get(id);
+      const body = el('div', {id:'plan-task', class:'plan-task', dataset:{kind,id}});
+      const actions = el('div', {class:'plan-actions'});
+      let acted = false;
+      function advance(grade) {
+        if (acted || !body.isConnected || !here() || A.tutorialActive) return;
+        acted = true;
+        if (grade && A.grade(item,grade,'plan') === false) { acted = false; return; }
+        plan = {...plan, index:index+1, shown:false};
+        if (plan.index < steps.length) A.store.set(key,plan);
+        answer();
+      }
+      if (kind === 'listen') {
+        const status = el('p', {class:'meta',role:'status'}, clip.stored ? 'Saved on this device' : 'Ready for this visit');
+        body.append(el('p', {}, 'Listen and recall the meaning.'),
+          btn('plan-play','Play recording',() => {
+            if (!url) {
+              url = URL.createObjectURL(clip.blob);
+              player = new Audio(url);
+            }
+            player.currentTime = 0;
+            player.play().catch(() => { if (body.isConnected) status.textContent = 'Playback failed. You can still reveal the word.'; });
+          }), status);
+      } else {
+        body.append(el('p', {}, word ? 'Recall the meaning.' : 'Read the sentence and give its meaning.'),
+          el('p', {class:'plan-persian'}, fa(word ? name(id) : example.fa)));
+      }
+      if (!shown) {
+        actions.append(btn('plan-reveal', kind === 'read' ? 'Show translation' : 'Show answer',() => {
+          if (!body.isConnected) return;
+          plan = {...plan,shown:true}; A.store.set(key,plan); answer();
+        },true));
+      } else {
+        if (kind === 'listen') body.append(el('p',{class:'plan-persian'},fa(name(id))));
+        body.append(el('p', {class:'plan-meaning',role:'status'}, kind === 'read' ? example.en : item.definition));
+        if (word) actions.append(btn('plan-again','Again',() => advance('again')), btn('plan-known','Got it',() => advance('known'),true));
+        else actions.append(btn('plan-next', index+1 === steps.length ? 'Finish plan' : 'Next',() => advance(),true));
+      }
+      draw(types[kind], el('p',{class:'meta'},lesson(minutes)+' · Step '+(index+1)+' of '+steps.length),
+        el('progress',{max:steps.length,value:index+1,'aria-label':'Plan step'}),body,actions,
+        el('p',{class:'meta'},word ? 'Again and Got it update your word progress.' : 'This step is ungraded.'),
+        btn('plan-pause','Pause and go Home',home),endPlan());
+    }
+    function switchCourse() {
+      const next = new URL(location.href);
+      next.searchParams.set('curriculum', A.isChimishe ? 'wlc' : 'chimishe');
+      next.hash = '#plan/'+minutes;
+      location.assign(next.href);
+    }
+    function preview() {
+      const items = plan.steps.slice(plan.index);
+      const count = kind => items.filter(step => step.kind === kind).length;
+      const list = el('div',{class:'plan-list'});
+      for (const [kind,title] of Object.entries(types)) {
+        const group = items.filter(x => x.kind === kind);
+        if (!group.length) continue;
+        list.append(el('details', {dataset:{kind}}, el('summary', {}, title+' · '+group.length),
+          el('ol',{}, group.map(({id}) => el('li', {}, fa(name(id)),
+            kind === 'listen' ? el('span',{class:'meta'},clips.get(id).stored?'Saved':'Ready for this visit') : null)))));
+      }
+      const status = !items.length ? 'No due or new words right now. Your future reviews stay on schedule.' :
+        [count('due')+' due', count('fresh')+' new', count('listen')+' recordings', count('read')+' sentences'].join(' · ');
+      const start = btn('plan-start', saved ? 'Resume plan' : 'Start '+lesson(minutes), () => {
+        if (!here() || !start.isConnected) return;
+        A.store.set(key,plan);
+        answer();
+      },true);
+      const nodes = [el('p',{class:'plan-counts',role:'status'},status)];
+      if (items.length) {
+        nodes.push(start,el('p',{class:'meta'},saved ? 'Remaining steps on this device.' :
+          'Oldest due first, then unrated words in course order. Only word ratings affect progress.'));
+        if (!count('listen') && !saved) nodes.push(el('p',{class:'plan-audio-note'},'No recordings ready. For offline listening, save a week or chapter in Offline.'));
+        nodes.push(list);
+      }
+      nodes.push(el('p',{class:'meta'},'You can pause on this device. Study, flashcards, quizzes and timed Reading keep their own places.'),
+        btn('plan-home','Back to Home',home));
+      if (saved) nodes.push(endPlan());
+      root.querySelector('#plan-preview').replaceChildren(...nodes);
+    }
+    async function prepare(auto) {
+      const serial = ++generation;
+      cancel?.abort();
+      cancel = new AbortController();
+      const control = cancel, bucket = root.querySelector('#plan-preview');
+      bucket.replaceChildren(el('p', {role:'status'}, 'Checking course material and recordings…'));
+      for (const b of root.querySelectorAll('[data-minutes]')) b.setAttribute('aria-pressed', String(+b.dataset.minutes === minutes));
+      const slice = saved ? saved.steps.slice(saved.index) : words(minutes);
+      const limit = 2*minutes/5;
+      const ids = kind => slice.filter(x => !saved || x.kind === kind).map(x => x.id);
+      const timer = setTimeout(() => control.abort(), 4500);
+      try {
+        reads = examples(ids('read'),limit);
+        const audio = await recordings(ids('listen'),limit,!!saved,control.signal);
+        if (serial !== generation || !here()) return;
+        clips = audio;
+        if (saved) {
+          const available = slice.filter(x => (x.kind !== 'listen' || clips.has(x.id)) && (x.kind !== 'read' || reads.has(x.id)));
+          plan = {...saved,steps:[...saved.steps.slice(0,saved.index),...available]};
+          if (available.length !== slice.length) {
+            plan.shown = saved.shown && available[0] === slice[0];
+            A.store.set(key,plan);
+            A.toast('Skipped unavailable material. Word progress is unchanged.');
+          }
+          if (!available.length) return finish();
+          if (auto) return answer();
+        } else {
+          plan = {catalog:A.catalogId, dataset:A.datasetIdentity, reset:stamp(), minutes, index:0, shown:false,
+            steps:[...slice, ...Array.from(clips.keys(),id => ({kind:'listen',id})),
+              ...Array.from(reads.keys(),id => ({kind:'read',id}))]};
+        }
+        preview();
+      } catch {
+        if (serial === generation && here()) bucket.replaceChildren(el('p',{role:'alert'},'The preview could not load. Try opening the plan again.'),
+          btn('plan-home','Back to Home',home));
+      } finally {clearTimeout(timer);}
+    }
+    const length = el('div',{class:'plan-length',role:'group','aria-label':'Time available'});
+    for (const value of durations) {
+      const b = btn('plan-length-'+value,value+' min',() => {
+        if (minutes !== value) { minutes = value; prepare(false); }
+      });
+      b.dataset.minutes = value;
+      length.append(b);
+    }
+    draw(saved ? lesson(minutes) : 'Plan a short session',
+      btn('plan-course', A.isChimishe?'Switch to WLC':'Switch to ChiMishe',switchCourse),
+      ...(saved ? [] : [length, el('p',{class:'meta'},'Time is an estimate. Saved audio comes first. Online, the preview may load two short clips per five minutes.')]),
+      el('div',{id:'plan-preview'}));
+    prepare(arg === 'resume');
+  }
+  function offer() {
+    const hero = document.querySelector('#main > .hero .actions:not(.roshan-continue)');
+    if (!hero || document.getElementById('home-plan')) return;
+    const s = current();
+    hero.append(btn('home-plan',s ? 'Resume '+lesson(s.minutes) : '10-minute plan', () => A.go(s ? '#plan/resume' : '#plan')));
+  }
+  A.shortPlan = {current, course};
+  A.views.plan = planView;
+  A.onRender.push(route => {
+    if (route.view !== 'plan') { release(); release = () => {}; }
+    if (route.view === 'home') offer();
+    if (route.view === 'plan') document.querySelector('[data-nav="home"]')?.setAttribute('aria-current','page');
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (A.parseRoute().view === 'plan') A.render();
+    else if (A.parseRoute().view === 'home') offer();
+  },{once:true});
+})();

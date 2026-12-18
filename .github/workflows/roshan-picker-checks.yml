@@ -13,6 +13,7 @@ on:
       - 'tests/first-paint.cjs'
       - 'tests/reading-options.cjs'
       - 'tests/reading-evidence.cjs'
+      - 'tests/ten-minute-plan.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,6 +38,8 @@ jobs:
             /tests/first-paint.cjs
             /tests/reading-options.cjs
             /tests/reading-evidence.cjs
+            /tests/ten-minute-plan.cjs
+            /media/eff35adc5cd7f9c15b43d6aa0dc2570cf481763acad7489f1f8c6b0f545e4246.mp3
           sparse-checkout-cone-mode: false
       - name: Install the Chromium test runner
         run: |
@@ -46,6 +49,8 @@ jobs:
         run: node tests/reading-options.cjs . --browser
       - name: Practice Reading evidence after scoring
         run: node tests/reading-evidence.cjs .
+      - name: Preview and resume a short course plan
+        run: node tests/ten-minute-plan.cjs .
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
       - name: Verify startup artwork, offline icons and app installation
