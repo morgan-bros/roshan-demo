@@ -11,6 +11,7 @@ on:
       - 'sw.js'
       - 'tests/pickers.cjs'
       - 'tests/first-paint.cjs'
+      - 'tests/reading-options.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,11 +34,14 @@ jobs:
             /sw.js
             /tests/pickers.cjs
             /tests/first-paint.cjs
+            /tests/reading-options.cjs
           sparse-checkout-cone-mode: false
       - name: Install the Chromium test runner
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
           npx --no-install playwright install --with-deps chromium
+      - name: Check Reading choice lengths and displayed wording
+        run: node tests/reading-options.cjs . --browser
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
       - name: Verify startup artwork, offline icons and app installation
