@@ -14,6 +14,7 @@ on:
       - 'tests/reading-options.cjs'
       - 'tests/reading-evidence.cjs'
       - 'tests/ten-minute-plan.cjs'
+      - 'tests/home-paths.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,6 +40,7 @@ jobs:
             /tests/reading-options.cjs
             /tests/reading-evidence.cjs
             /tests/ten-minute-plan.cjs
+            /tests/home-paths.cjs
             /media/eff35adc5cd7f9c15b43d6aa0dc2570cf481763acad7489f1f8c6b0f545e4246.mp3
           sparse-checkout-cone-mode: false
       - name: Install the Chromium test runner
@@ -51,6 +53,8 @@ jobs:
         run: node tests/reading-evidence.cjs .
       - name: Preview and resume a short course plan
         run: node tests/ten-minute-plan.cjs .
+      - name: Reach each activity from Home and resume the right queue
+        run: node tests/home-paths.cjs .
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
       - name: Verify startup artwork, offline icons and app installation

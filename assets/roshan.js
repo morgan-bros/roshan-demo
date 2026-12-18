@@ -211,6 +211,7 @@
     if(App.audio.error)App.stopAudio();
   });
   function readingBackupTip(){
+    App.readingSetupHelp?.();
     const hint=document.querySelector('.reading-storage-note > p.meta');
     if(hint?.textContent.includes('vocabulary backup in More'))
       hint.textContent=hint.textContent.replace('vocabulary backup in More','vocabulary backup in Settings');
@@ -505,6 +506,7 @@
     285: ['How both versions were labeled', 'Why the two versions were kept', 'گروه تصمیم گرفت نسخهٔ ویرایش‌شده را برای معرفی منتشر کند و ضبط بلندتر را همراه با توضیح اتفاق آن شب در آرشیو بگذارد.']
   };
   const ids = [13, 14, 85, 88, 95];
+  App.readingEvidenceIds = Object.freeze(ids.slice());
   const quote = text => el('p', {class:'fa evidence-quote', lang:'fa', dir:'rtl'}, text);
   const button = (text, action, props={}) => el('button', {type:'button', onclick:action, ...props}, text);
   let bank;
@@ -958,5 +960,220 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (A.parseRoute().view === 'plan') A.render();
     else if (A.parseRoute().view === 'home') offer();
+  },{once:true});
+})();
+
+// Direct activity links share the existing setup, resume and confirmation
+// handlers. Only the last activity name is a hint. Each queue is authoritative.
+(() => {
+  'use strict';
+  const A = window.App, {el} = A;
+  const hint = 'roshan:home-activity:'+A.catalogId;
+  const button = (id, label, onclick, props={}) => el('button', {id,type:'button',onclick,...props}, label);
+  const link = (id, label, hash) => button(id,label,() => A.go(hash));
+  let previous, timer;
+  function recent() {
+    try { return localStorage.getItem(hint); } catch { return null; }
+  }
+  function remember(mode) {
+    try { if (mode && mode !== recent()) localStorage.setItem(hint,mode); } catch { /* The queues still work. */ }
+  }
+  function offline() {
+    const trigger = document.getElementById('roshan-offline');
+    const panel = document.getElementById('roshan-offline-dialog');
+    if (!trigger || !panel) return A.toast('Offline is still loading. Try again in a moment.');
+    const opener = document.getElementById('home-offline');
+    panel.addEventListener('close',() => {
+      if (opener.isConnected) opener.focus({preventScroll:true});
+    },{once:true});
+    trigger.click();
+  }
+  function readingTime(active, status) {
+    const tick = () => {
+      if (!status.isConnected) return;
+      const seconds = Math.max(0,Math.ceil((active.deadlineAt - Date.now())/1000));
+      const text = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left';
+      status.textContent = 'Passage '+active.passageId+' · '+
+        (active.stage !== 'reading' ? 'Questions ready' : seconds ? text+' · Timer running' : 'Time ended · Questions ready');
+      if (active.stage === 'reading' && seconds) timer = setTimeout(tick,1000);
+    };
+    tick();
+  }
+  function home() {
+    const hero = document.querySelector('#main > .hero');
+    if (!hero || hero.id === 'home-paths') return;
+    const quick = hero.querySelector('#quick-start-home'), plan = hero.querySelector('#home-plan');
+    if (!quick || !plan) return;
+    const discard = hero.querySelector('#practice-discard');
+    const lesson = hero.querySelector('h2')?.textContent;
+    const originalHint = hero.querySelector('.eyebrow')?.textContent;
+    const contextLabel = originalHint === 'Nothing due · last opened' ? 'Last opened' :
+      originalHint === 'Start with a source group' ? 'Source group' : originalHint;
+    const saved = A.shortPlan.current(), active = A.speedReading?.state.active;
+    const practice = discard && A.session;
+    const batch = A.resumeOptions.study(), pass = A.study.state.pass;
+    const between = !batch && pass && pass.offset < pass.keys.length;
+    const study = between ? {label:'Continue Study',hash:'#study'} : batch;
+    const quiz = A.resumeOptions.quiz();
+    const resume = {
+      practice:practice && {label:'Continue flashcards',hash:'#practice/resume'},
+      study, quiz,
+      plan:saved && {label:'Continue '+saved.minutes+'-minute plan',hash:'#plan/resume'},
+      reading:active && {label:'Continue Reading',hash:'#quiz/reading'}
+    };
+    const running = active?.stage === 'reading' && active.deadlineAt > Date.now();
+    const latest = recent();
+    const mode = running ? 'reading' : Object.hasOwn(resume,latest) && resume[latest] ? latest : Object.keys(resume).find(k => resume[k]);
+    const lead = resume[mode];
+    const actions = Array.from(hero.querySelectorAll('.actions:not(.roshan-continue) > button'))
+      .filter(b => b !== plan && b !== discard && !/^(Start studying|Continue practice)$/.test(b.textContent));
+    const fullReview = actions.some(b => b.textContent === 'Review due words');
+    for (const [i,b] of actions.entries()) {
+      b.classList.remove('primary');
+      if (b.textContent === 'Review 1 due words') b.textContent = 'Review 1 due word';
+      // startSession already asks before replacing an unfinished queue.
+      // Keep its safe default and omit the duplicate browser confirmation.
+      if (practice && /^Review \d+ due words?$/.test(b.textContent)) {
+        actions[i] = button('home-quick-due',b.textContent,() => {
+          const terms = A.uniqueTerms(A.dueTerms()).sort((a,b) => A.progressFor(a.id).due - A.progressFor(b.id).due);
+          A.startSession({scope:'due',title:'Quick due review',terms:terms.slice(0,5)});
+        });
+      }
+    }
+    const paths = el('div', {class:'home-activities'});
+    function activity(modeId, text, hash) {
+      const saved = resume[modeId], other = saved && modeId !== mode;
+      const b = link('home-'+modeId, text, other ? saved.hash : hash);
+      if (other) b.append(el('small', {}, modeId === 'reading' ? 'Questions ready' : 'In progress'));
+      if (modeId === 'study' && !lead) b.className = 'primary';
+      paths.append(b);
+    }
+    if (mode !== 'study' || !between) activity('study','Learn new words','#study');
+    activity('practice','Review flashcards','#practice');
+    activity('quiz','Test yourself','#quiz');
+    if (mode !== 'reading') activity('reading','Reading','#quiz/reading');
+    if (mode !== 'plan') {
+      if (saved) plan.replaceChildren(saved.minutes+'-minute plan',el('small',{},'In progress'));
+      paths.append(plan);
+    }
+    if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.RoshanPwa)
+      paths.append(button('home-offline','Offline audio',offline,{'aria-haspopup':'dialog'}));
+    hero.id = 'home-paths';
+    const head = el('div',{class:'home-head'},el('div',{},
+      el('p',{class:'eyebrow'},A.shortPlan.course),
+      el('h2',{},lead ? 'Pick up where you left off' : 'Choose an activity')),quick);
+    hero.replaceChildren(head);
+    if (lead) {
+      const primary = mode === 'plan' ? plan : link('home-continue',lead.label,lead.hash);
+      primary.textContent = lead.label;
+      primary.className = 'primary';
+      primary.dataset.homeContinue = mode;
+      const bar = el('div',{class:'home-resume'},primary);
+      hero.append(bar);
+      if (mode === 'reading') {
+        const status = el('p',{id:'home-reading-time',role:'timer','aria-live':'off'});
+        bar.append(status);
+        primary.setAttribute('aria-describedby',status.id);
+        readingTime(active,status);
+      } else if (mode === 'study' && pass) {
+        bar.append(el('p',{},pass.title+(between ? ' · '+pass.offset+' of '+pass.keys.length+' terms covered · Next batch ready' : '')));
+      } else if (mode === 'quiz') {
+        const set = A.store.get('quiz',null);
+        if (set?.queue?.length) bar.append(el('p',{},set.title+' · Question '+(set.pos+1)+' of '+set.queue.length));
+      } else if (mode === 'plan') {
+        bar.append(el('p',{},'Step '+(saved.index+1)+' of '+saved.steps.length));
+      }
+    }
+    hero.append(paths);
+    const context = el('div',{class:'home-context'});
+    if (practice) {
+      const label = el('p',{id:'home-flashcards'},'Flashcards · '+practice.title+' · '+practice.pos+' of '+practice.queue.length+' done · '+practice.got.length+' right');
+      discard.setAttribute('aria-describedby',label.id);
+      hero.querySelector('[data-home-continue="practice"]')?.setAttribute('aria-describedby',label.id);
+      context.append(label,discard);
+    } else {
+      context.append(el('p',{},contextLabel+' · '+lesson));
+    }
+    for (const b of actions) {
+      if (fullReview && /^Review \d+ due words?$/.test(b.textContent) && A.dueTerms().length <= 5) continue;
+      context.append(b);
+    }
+    hero.append(context);
+  }
+  function route(r) {
+    clearTimeout(timer);
+    // Reading and plan stages can change without a route change.
+    if (previous === 'reading' && A.speedReading?.state.active) remember('reading');
+    if (previous === 'plan' && A.shortPlan.current()) remember('plan');
+    previous = r.view === 'quiz' && r.arg === 'reading' ? 'reading' : r.view;
+    if (['study','practice','quiz'].includes(r.view) && ['go','resume'].includes(r.arg)) remember(r.view);
+    if (r.view === 'home') home();
+    // Put the actual start controls directly after the set and format.
+    // Optional help stays reachable without scrolling past an exercise.
+    const setup = document.querySelector('#main .vocabulary-setup');
+    const more = setup?.querySelector('.vocabulary-advanced');
+    const start = setup?.querySelector('.vocabulary-start-actions');
+    if (more && start) more.before(start);
+  }
+  // This hook runs on each setup repaint, including a changed level or
+  // checkbox. Do not duplicate a Start handler or modify a timer setting.
+  A.readingSetupHelp = () => {
+    const setup = document.querySelector('#main .reading-setup');
+    if (!setup || setup.dataset.homeReady) return;
+    setup.dataset.homeReady = 'true';
+    const intro = document.querySelector('#main .reading-heading .meta');
+    if (intro) intro.textContent = 'Choose a level and check one or more passages. The timer keeps running if you leave.';
+    const note = setup.querySelector('#reading-timing-note');
+    if (note) note.textContent = 'Practice times are estimates. Questions are untimed.';
+    // The setup heading and How Reading works already explain checkboxes
+    // and completion marks. Keep the first few passage choices in view.
+    setup.querySelector('.reading-catalogue-heading .meta')?.remove();
+    for (const id of A.readingEvidenceIds) {
+      const meta = setup.querySelector('.reading-passage-row[data-passage-id="'+id+'"] .reading-passage-meta');
+      if (!meta) continue;
+      meta.append(' · Evidence Mode after scoring');
+      meta.id = 'reading-evidence-meta-'+id;
+      const box = setup.querySelector('#reading-select-'+id);
+      if (box) box.setAttribute('aria-describedby',box.getAttribute('aria-describedby')+' '+meta.id);
+    }
+    const queue = setup.querySelector('.reading-queue-panel');
+    const list = queue?.querySelector('.reading-queue-list'), start = queue?.querySelector('#reading-start');
+    if (start && list?.children.length === 1) {
+      queue.querySelector('#reading-selection-summary').after(list,start);
+    }
+  };
+  function quickStart() {
+    const dialog = document.getElementById('quick-start-dialog');
+    if (!dialog?.open) return;
+    const body = dialog.querySelector('.quick-start-body');
+    const copy = body.querySelectorAll(':scope > p');
+    if (copy.length < 2) return;
+    switch (dialog.querySelector('#quick-start-title').textContent) {
+      case 'Pick what to study':
+        copy[1].textContent = 'Home opens each activity directly. Learn new words introduces a batch. Test yourself goes straight to recall. For a short mix, preview the 10-minute plan.';
+        body.append(el('p',{},'WLC and ChiMishe keep separate progress. Choose a week, section or lesson under Vocabulary set.'));
+        break;
+      case 'Find Reading and Offline':
+        copy[1].textContent = 'Open Reading on Home. Reading time keeps running when you leave. After scoring, try Evidence Mode on marked passages.';
+        const save = window.RoshanPwa && /^https?:$/.test(location.protocol)
+          ? 'Use Offline audio on Home to choose a week or chapter and check the size. Wait for both study pages and recordings to be ready.'
+          : 'Use the hosted app to save recordings for offline study.';
+        copy[1].after(el('p',{},save+' Settings has color, layout and font options.'));
+        break;
+    }
+  }
+  document.addEventListener('DOMContentLoaded',() => {
+    A.onRender.push(route);
+    route(A.parseRoute());
+    A.readingSetupHelp();
+    const title = document.getElementById('quick-start-title');
+    if (title) new MutationObserver(quickStart).observe(title,{childList:true});
+    window.addEventListener('pagehide',() => {
+      if (previous === 'plan' && A.shortPlan.current()) remember('plan');
+      if (previous === 'reading' && A.speedReading?.state.active) remember('reading');
+    });
+    window.addEventListener('storage',event => {
+      if (event.key === A.speedReading?.storageKey && A.parseRoute().view === 'home') A.render();
+    });
   },{once:true});
 })();
