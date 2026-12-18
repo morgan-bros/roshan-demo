@@ -10,6 +10,7 @@ on:
       - 'pwa-*.json'
       - 'sw.js'
       - 'tests/pickers.cjs'
+      - 'tests/first-paint.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +32,7 @@ jobs:
             /pwa-media-index.json
             /sw.js
             /tests/pickers.cjs
+            /tests/first-paint.cjs
           sparse-checkout-cone-mode: false
       - name: Install the Chromium test runner
         run: |
@@ -38,3 +40,5 @@ jobs:
           npx --no-install playwright install --with-deps chromium
       - name: Exercise the pickers across modes and themes
         run: node tests/pickers.cjs .
+      - name: Verify saved colors before the first paint
+        run: node tests/first-paint.cjs .

@@ -1,0 +1,122 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,devices}=require('playwright');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const palette=require(path.join(root,'assets/custom-palette.js'));
+const prefix='/roshan-demo/',prefs='roshan-preview-20261028:appearance:styleColors:v1',legacy='roshan-preview-20261028:appearance:customThemeColor';
+const types={html:'text/html',js:'application/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',woff2:'font/woff2',png:'image/png'};
+const html=fs.readFileSync(path.join(root,'Roshan.html'));
+const cut=html.indexOf(Buffer.from('<script id="study-gloss-review"'));
+assert.ok(cut>0);
+const pending=new Map();
+const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const file=path.resolve(root,decodeURIComponent(url.pathname).slice(prefix.length)||'index.html');
+  if(!url.pathname.startsWith(prefix)||!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return res.writeHead(404).end();
+  res.writeHead(200,{'Content-Type':types[path.extname(file).slice(1)]||'application/octet-stream','Cache-Control':'no-store'});
+  if(url.searchParams.has('first-paint-test')&&file.endsWith('/Roshan.html')){
+    res.write(html.subarray(0,cut));
+    pending.set(url.searchParams.get('first-paint-test'),()=>res.end(html.subarray(cut)));
+  }else fs.createReadStream(file).pipe(res);
+});
+const sample=page=>page.evaluate(()=>{
+  const root=document.documentElement,style=getComputedStyle(root);
+  return {theme:root.dataset.theme||null,custom:root.dataset.colorsCustomized==='true',
+    background:style.getPropertyValue('--bg').trim(),accent:style.getPropertyValue('--accent').trim()};
+});
+const cases=[
+  {label:'phone',theme:'roshan',os:'dark',main:'#4420d0',accent:'#4dcff0'},
+  {label:'phone',theme:'light',os:'dark',main:'#f3aa46',accent:'#351846',chi:true,legacyMode:true},
+  {label:'desktop',theme:'dark',os:'light',main:'#e04527',accent:'#74e715'},
+  {label:'desktop',theme:'light',os:'dark',removed:true},
+  {label:'phone',theme:'light',os:'dark',broken:true,legacyMode:true},
+  {label:'desktop',theme:'roshan',os:'light',legacyColor:'#73497e'},
+  {label:'phone',theme:'roshan',os:'dark',fresh:true}
+];
+async function test(browser,url,c,index){
+  const profile=c.label==='phone'?{...devices['Pixel 7'],viewport:{width:360,height:620}}:{viewport:{width:1280,height:820}};
+  const context=await browser.newContext({...profile,colorScheme:c.os,reducedMotion:'reduce',serviceWorkers:'block'});
+  let releaseArt;
+  const artGate=new Promise(resolve=>{releaseArt=resolve;});
+  let committed;
+  try{
+    const theme=c.removed?'roshan':c.theme;
+    const custom=Boolean(c.main||c.legacyColor);
+    await context.addInitScript(({c,prefs,legacy})=>{
+      if(location.pathname.endsWith('/seed')){
+        const course=c.chi?'chimishe-dli-v1':'slte-2026', base='pcc:'+course+':', other='pcc:'+(c.chi?'slte-2026':'chimishe-dli-v1')+':';
+        localStorage.setItem(other+'state-v2',JSON.stringify({version:1,values:{theme:c.theme==='dark'?'light':'dark'},removed:[]}));
+        if(!c.fresh){
+          if(c.legacyMode||c.removed)localStorage.setItem(base+'theme',JSON.stringify(c.theme));
+          if(!c.legacyMode)localStorage.setItem(base+'state-v2',JSON.stringify({version:1,values:{theme:c.legacyColor?'custom':c.theme},removed:c.removed?['theme']:[]}));
+        }
+        if(c.legacyColor)localStorage.setItem(legacy,c.legacyColor);
+        else if(c.main)localStorage.setItem(prefs,JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}));
+        else if(c.broken)localStorage.setItem(prefs,'invalid');
+      }
+    },{c,prefs,legacy});
+    await context.route('**/seed',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>seed</title>'}));
+    await context.route('**/assets/roshan.js',async r=>{await artGate;await r.continue();});
+    const page=await context.newPage(), errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url+'seed');
+    const target=url+'Roshan.html?first-paint-test='+index+(c.chi?'&curriculum=chimishe':'')+'#home';
+    committed=page.goto(target,{waitUntil:'commit',timeout:90000});
+    await committed;
+    await page.locator('header.top').waitFor({state:'visible'});
+    await page.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
+    const first=await sample(page);
+    assert.equal(await page.evaluate(()=>typeof window.App),'undefined','core loaded before first sample');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),prefs),c.legacyColor?null:(c.main?JSON.stringify({version:1,themes:{[c.theme]:{main:c.main,accent:c.accent}}}):c.broken?'invalid':null),'early rendering wrote appearance settings');
+    pending.get(String(index))();pending.delete(String(index));
+    await page.waitForFunction(()=>Boolean(window.App),{},{timeout:90000});
+    const core=await sample(page);
+    releaseArt();
+    await page.waitForLoadState('domcontentloaded',{timeout:90000});
+    await page.locator('#appearance-dialog').waitFor({state:'attached'});
+    const final=await sample(page);
+    console.log(c.label,c.os,theme,c.legacyColor?'legacy':custom?'custom':'default',JSON.stringify({first,core,final}));
+    if(custom){
+      const expected=palette.derive(theme,c.main||c.legacyColor,c.accent).variables;
+      assert.deepEqual(final,{theme,custom:true,background:expected['--bg'],accent:expected['--accent']});
+    }else assert.equal(final.theme,theme);
+    assert.deepEqual(first,final,'first painted palette differs from settled palette');
+    assert.deepEqual(core,final,'core initialization changed the palette');
+    assert.deepEqual(errors,[]);
+  }finally{
+    pending.get(String(index))?.();pending.delete(String(index));releaseArt();await context.close();
+  }
+}
+async function offlineReload(browser,url){
+  const context=await browser.newContext({...devices['Pixel 7'],viewport:{width:360,height:620},colorScheme:'dark',reducedMotion:'reduce'});
+  const main='#4420d0',accent='#4dcff0',urlHome=url+'Roshan.html#home';
+  try{
+    await context.addInitScript(()=>{
+      new PerformanceObserver(entries=>{
+        if(!entries.getEntries().some(entry=>entry.name==='first-contentful-paint'))return;
+        window.firstRenderedPalette=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      }).observe({type:'paint',buffered:true});
+    });
+    const page=await context.newPage();
+    await page.goto(urlHome,{waitUntil:'domcontentloaded',timeout:90000});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:90000});
+    await page.evaluate(({prefs,main,accent})=>{
+      App.store.set('theme','roshan');
+      localStorage.setItem(prefs,JSON.stringify({version:1,themes:{roshan:{main,accent}}}));
+    },{prefs,main,accent});
+    await context.setOffline(true);
+    await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+    await page.waitForFunction(()=>Boolean(window.firstRenderedPalette));
+    const bg=palette.derive('roshan',main,accent).variables['--bg'];
+    assert.equal((await sample(page)).background,bg);
+    assert.equal(await page.evaluate(()=>window.firstRenderedPalette),bg);
+    console.log('Phone: custom Roshan palette survives offline reload with its service worker.');
+  }finally{await context.close();}
+}
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const url='http://127.0.0.1:'+server.address().port+prefix;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+  try{for(const [i,c] of cases.entries())await test(browser,url,c,i);await offlineReload(browser,url);}
+  finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
