@@ -343,3 +343,129 @@
   }
   App.onRender.push(presentation);presentation();
 })();
+
+// Reading keeps its source data in the HTML and snapshots it once at startup.
+// Limit these wording corrections to the practice edition, before that snapshot.
+// Each row is [passage ID, question number, [[option index, source, display], ...]].
+// Check the original text so a future revision cannot silently change a different choice.
+(() => {
+  'use strict';
+  const readingOptionRevisions = [
+    [11, 33, [[0, "To have more time to take another photograph", "To take a better photograph of her card"], [1, "Because the branch did not check documents in the morning", "To follow the bank’s afternoon-only rule"], [2, "Because the original documents would arrive later", "To wait for the original papers to arrive"], [3, "To avoid having to close her shop", "To avoid closing her shop for the visit"]]],
+    [12, 35, [[3, "Old coffeehouses became fewer and gradually gave way to coffee shops.", "Coffee shops gradually took the place of old coffeehouses."]]],
+    [12, 36, [[1, "It presents cafe life as a way of avoiding contact with other people.", "It presents cafe visits as a way to avoid social obligations."], [2, "It emphasizes the familiarity that can give a new meeting place a social role.", "It links a cafe's familiar atmosphere to its social role."], [3, "It establishes that coffeehouses and cafes had exactly the same customers.", "It implies that cafes inherited the customers of old coffeehouses."]]],
+    [13, 37, [[0, "It provided evidence of the car's long use and its owner's care.", "It showed how the owner cared for the car over time."]]],
+    [13, 39, [[2, "He remains unwilling to consider anything except technical achievements.", "He still sees little of interest beyond technical advances."], [3, "He is willing to explore its everyday history without abandoning his original preference.", "He explores the car's history despite preferring rare models."]]],
+    [14, 40, [[1, "The environmental effects of obtaining materials, manufacturing, and transport", "The impact of sourcing materials, manufacturing, and shipping"]]],
+    [14, 41, [[0, "To show why the case for repair does not justify keeping every old device", "To show why repairing older equipment is not always preferable"]]],
+    [14, 42, [[2, "Treat the label as a starting point rather than a complete environmental assessment.", "Treat the label as an initial clue to a product's environmental impact."]]],
+    [15, 43, [[3, "Both leave little room for weavers to judge what changes their craft can accommodate.", "Both limit the weavers' say in how their craft can change."]]],
+    [15, 44, [[1, "The right to take part in shaping the craft, including proposing changes or refusing them", "The right to shape the craft by proposing or rejecting changes"], [3, "The right to give legal approval to the critic's definition of authenticity", "The right to certify the critic's definition of authenticity"]]],
+    [17, 49, [[1, "It always rejects prescriptions from other doctors.", "It rejects prescriptions from other doctors."], [2, "It cannot supply information that has not been recorded.", "It cannot fill gaps in a patient’s record."]]],
+    [17, 51, [[3, "As a way to support software use with fuller information", "As a way to give software better data"]]],
+    [18, 54, [[3, "The game should offer attacking excitement without the risks it brings.", "The fan wants the thrill of attacking without the risk."]]],
+    [19, 56, [[2, "To contrast a change that weakens contact with one that enables fuller participation", "To contrast weaker contact with a chance to participate more fully"]]],
+    [20, 59, [[1, "To expose what a neatly resolved family reunion may leave unacknowledged", "To reveal what a tidy account of a reunion may overlook"]]],
+    [23, 68, [[3, "By sending reminders about the next day’s responsibility", "By reminding parents of their turns"]]],
+    [23, 69, [[0, "Distance alone does not show how well a route will work.", "The shorter route is not necessarily better."], [3, "Children always prefer the longest route.", "Children prefer a longer walk to school."]]],
+    [25, 75, [[0, "To reduce the influence of a separate change on the comparison", "To control for changes in what the school served"]]],
+    [26, 76, [[1, "It offers a detail that may support her still intending to leave.", "It suggests she may still intend to leave."]]],
+    [26, 78, [[2, "It has become more careful about how evidence supports an interpretation.", "It has learned to evaluate interpretations against the text."]]],
+    [27, 81, [[1, "It distinguishes immediate approval from the quality of the interpreter’s work.", "It separates a favorable reaction from the quality of the work."]]],
+    [28, 83, [[2, "The mother is adjusting an expression of care to allow the son more freedom.", "The mother adjusts her care to respect her son’s independence."]]],
+    [30, 88, [[0, "He wants the image to preserve a chosen account of himself, not merely his appearance.", "He wants the portrait to preserve his preferred account of himself."]]],
+    [30, 90, [[0, "Each party limits an excessive claim rather than exchanging equal portions of an established truth.", "Both accept limits on their authority to define the portrait’s meaning."], [1, "The client accepts that the painter alone can determine what the portrait reveals.", "The client lets the painter decide what the portrait reveals."], [3, "Both parties discover that the original image contained no accurate observation.", "They agree the first painting contained no accurate observation."]]],
+    [32, 96, [[0, "Attend another beginner session", "Attend another lesson"], [2, "Buy a card for his next visit", "Buy a new pool pass"], [3, "Show the receipt for his cap", "Show the cap receipt"]]],
+    [33, 99, [[2, "It made returns easier for customers while adding a courier task.", "It eased returns by giving the courier a new task."]]],
+    [35, 103, [[2, "As a reason to investigate a risk omitted from the discussion", "As grounds for investigating a risk the plan overlooked"]]],
+    [35, 104, [[1, "It removes public facilities from the neighbourhood entirely.", "It removes public facilities from the neighborhood entirely."], [2, "It places movable equipment near the water and the café higher up.", "It pairs movable riverside equipment with a higher café site."]]],
+    [36, 108, [[3, "She understands her appliance better while still recognizing her limits.", "She understands the fault without becoming a technician."]]],
+    [37, 111, [[0, "A coherent production can include contributions the director has not fully predetermined.", "A coherent production can include ideas the director did not anticipate."]]],
+    [38, 113, [[2, "She exposes how a useful route for one person may be unusable for another.", "She shows why a shortcut for some is a barrier for others."]]],
+    [40, 118, [[2, "It uses the earlier dictionary as a complete boundary for what the new one may recognize.", "It treats omissions in one edition as grounds for exclusion from the next."]]],
+    [43, 129, [[0, "They added alternatives while keeping the phone option.", "They kept phones as one of several options."]]],
+    [44, 131, [[3, "They would need several years to provide enough shade.", "They needed years to give enough shade."]]],
+    [46, 138, [[2, "She recognizes that useful distinctions matter more than simply writing more.", "She values clear distinctions more than lengthy notes."]]],
+    [47, 141, [[1, "She wants to participate as a colleague as well as contribute a skill.", "She wants to participate in the outings she photographs."]]],
+    [48, 142, [[2, "It romanticizes an object she experiences as a repeated reminder of absence.", "It idealizes a clock that keeps reminding her of her father’s absence."]]],
+    [48, 143, [[1, "The father’s memory does not depend on keeping the clock in its assigned symbolic role.", "Her memory of her father survives a change in the clock’s role."]]],
+    [49, 145, [[1, "It allows the force of the main claim to exceed the confidence justified by the evidence.", "It gives the main claim more certainty than the evidence warrants."], [2, "It suggests that disagreement about a document makes it irrelevant to interpretation.", "It dismisses the letter entirely because its date is disputed."]]],
+    [50, 149, [[1, "She treats the grandmother’s understanding as a relationship worth working to sustain.", "She works to maintain a shared understanding with her grandmother."]]],
+    [52, 155, [[1, "To choose new positions for the plants", "To rearrange the plants"], [2, "To measure the desk’s storage space", "To measure storage space"]]],
+    [53, 158, [[3, "It may not reflect changes in access for the travel date.", "It may miss changes in access that day."]]],
+    [54, 160, [[0, "The mismatch between amounts cooked and employees’ choices", "The difficulty of predicting meal choices"]]],
+    [54, 162, [[0, "They could not be certain of getting their preferred dish.", "They had no guarantee of their first choice."], [2, "They could choose from more dishes than other employees.", "They could choose from a wider menu."]]],
+    [55, 164, [[2, "Their patterns of demand make the arrangements valuable in different ways.", "They differ in how regularly they place orders."]]],
+    [55, 165, [[3, "Benefits to the provider do not establish that one plan suits every client.", "The studio’s gains do not guarantee savings for every client."]]],
+    [56, 166, [[0, "The notice described a different registration programme.", "The notice described a different registration program."], [3, "Visitors could not identify the sequence of required actions easily.", "Visitors had trouble identifying the order of the steps."]]],
+    [56, 167, [[2, "Whether the centre needed fewer registration conditions", "Whether the center needed fewer registration conditions"], [3, "Whether visitors could put the written instructions into practice", "Whether visitors could follow the written directions"]]],
+    [59, 175, [[0, "It does not reveal whether power or a socially marked way of speaking is the target.", "It leaves unclear whether people are laughing at power or an accent."]]],
+    [59, 177, [[2, "Satire may unsettle assumptions while remaining answerable for whom it invites people to demean.", "Satirists who challenge assumptions must consider whom they ridicule."], [3, "A disagreement over a joke can be resolved by making its target explicit in advance.", "Stating the target in advance can settle disputes about a joke."]]],
+    [60, 178, [[1, "It would substitute a familiar association for evidence of who actually made the instrument.", "It would credit a famous master solely on the basis of a connection."]]],
+    [63, 189, [[1, "By increasing departure frequency when necessary", "By running shuttles more often as needed"]]],
+    [64, 192, [[1, "The change improved matters without removing every delay.", "Some delays remained despite the improvement."]]],
+    [65, 195, [[0, "He passes on the kind of observation that changed his own understanding.", "He passes on the habit of learning through observation."]]],
+    [66, 196, [[0, "It treats all lights as one choice despite differences in place and use.", "It ignores differences in where and how lights are used."]]],
+    [66, 197, [[2, "The trial revealed a remaining problem with the walking route.", "The trial exposed a problem on the walking route."]]],
+    [67, 199, [[2, "A park user’s comfort need not depend on accepting a stranger’s assurance.", "Crossing the park should not require trusting the dog owner."]]],
+    [67, 200, [[1, "A gesture that appears to grant freedom can require less care than active supervision.", "Granting apparent freedom can take less effort than supervision."]]],
+    [68, 203, [[0, "He recognizes it as evidence of a former response rather than a sufficient present argument.", "He sees his earlier enthusiasm as weak grounds for agreement now."]]],
+    [69, 206, [[3, "Its familiar image can still help inquiry when its limits become a subject of discussion.", "Its familiar image can guide discussion if its limits are examined."]]],
+    [70, 208, [[0, "Its surrounding account of waiting suggests a desire that was difficult to express.", "The wait for a call suggests a desire the writer struggled to express."]]],
+    [70, 210, [[2, "It acknowledges the missed appeal while leaving the sister free to choose renewed discussion.", "It respects the earlier appeal by asking whether the sister still wants to talk."]]],
+    [73, 219, [[3, "More discussion accompanied slightly fewer exchanged envelopes.", "People talked more as fewer envelopes changed hands."]]],
+    [74, 220, [[2, "To invite guests whose work prevented attendance at broadcast time", "To include guests who worked during airtime"]]],
+    [74, 221, [[2, "Questions were sent to the guest for answers the following week.", "Listeners heard the guest’s replies the next week."]]],
+    [75, 223, [[3, "It may still leave some pupils unable to afford participation.", "It may leave the trip beyond some pupils’ means."]]],
+    [75, 224, [[3, "To avoid making a pupil disclose private family circumstances publicly", "To let pupils seek help without exposing family finances"]]],
+    [76, 226, [[0, "The bus route would stop serving their neighbourhood entirely.", "The bus route would stop serving their neighborhood entirely."], [1, "Their bus would reach the station after the earlier train had left.", "Their bus would arrive after the train had departed."]]],
+    [76, 228, [[1, "They help passengers assess the whole journey rather than one segment.", "They let passengers assess the journey as a whole."]]],
+    [77, 230, [[0, "She acknowledges that generous intentions can coexist with an excluding arrangement.", "She sees that a generous gesture can still leave people out."]]],
+    [77, 231, [[0, "To present a partial improvement without claiming that all problems are solved", "To acknowledge an improvement alongside unresolved problems"]]],
+    [78, 232, [[3, "The manager’s expectation that a careful apology entitles them to prompt forgiveness", "The assumption that an apology earns immediate forgiveness"]]],
+    [78, 234, [[0, "The manager distinguishes his effort to repair harm from control over the other person’s response.", "The manager distinguishes making amends from controlling a colleague’s response."], [2, "The manager believes that written apologies should be avoided because they create obligations.", "The manager now believes written apologies create debts and should be avoided."]]],
+    [79, 236, [[1, "It could make objections to the project appear to be failures of gratitude.", "It could make criticism of the project seem ungrateful."]]],
+    [80, 238, [[0, "It recognizes that promises would lose force if inconvenience alone dissolved them.", "It recognizes that inconvenience alone cannot dissolve an obligation."]]],
+    [80, 239, [[3, "It introduces another affected person whose claim was absent from the original exchange.", "It introduces a competing claim absent from the original agreement."]]],
+    [80, 240, [[3, "It recognizes the existing bond and the other person’s loss instead of declaring the change unilaterally.", "It gives the friend a say and acknowledges the loss the move would cause."]]],
+    [81, 241, [[0, "By the donor’s neighborhood", "By district"], [2, "By the color of their boxes", "By box color"], [3, "By the day they were donated", "By date"]]],
+    [82, 245, [[0, "Ingredients for making bread", "Bread ingredients"], [2, "Lunch for themselves and the teacher", "Lunch to share with the teacher"], [3, "A complete lunch and a hot drink", "Lunch and a hot drink"]]],
+    [83, 248, [[0, "A message might not reach the person responsible for bringing the child.", "Whoever brought the child might miss the news."]]],
+    [83, 249, [[2, "Paper and online delivery were assigned according to family requests.", "Families chose how to receive the newsletter."]]],
+    [84, 252, [[2, "They complement a staffed service that some recipients still need.", "They supplement a service some people still need."]]],
+    [87, 259, [[1, "Removing a person can create a misleading fragment rather than a neutral simplification.", "Removing someone can distort the meaning of the remaining details."]]],
+    [87, 260, [[2, "She accepts privacy about the dispute while asking to be named as a participant.", "She wants her name included even if the dispute is left out."]]],
+    [87, 261, [[3, "To limit the outcome: respectful representation does not by itself repair the relationship.", "To distinguish fair treatment in the album from a healed relationship."]]],
+    [88, 263, [[2, "The guide protects a shared purpose while making a supervised adjustment for differing capacities.", "The guide adapts the plan to different abilities while retaining oversight."]]],
+    [89, 265, [[2, "Those involved in the work may need to recognize and contribute to the unresolved issue.", "She knows workers may notice problems and supply missing information."]]],
+    [89, 266, [[2, "Using declarations of fallibility without specifying evidence needs and taking responsibility for decisions", "Using the possibility of error to avoid responsibility for decisions"]]],
+    [91, 272, [[0, "The guesthouse employee", "The employee"], [1, "The friend visiting that weekend", "The visiting friend"], [2, "Haniyeh", "The scarf’s owner"], [3, "The guest staying in her old room", "The next guest"]]],
+    [92, 275, [[3, "Color printing would delay an order he needed the next day.", "Color printing would make the order late."]]],
+    [93, 277, [[3, "Some members could not attend another evening session.", "Evening work kept some members away."]]],
+    [94, 280, [[2, "They thought the shop had bought all the copies it accepted.", "They thought the shop purchased every copy it accepted."]]],
+    [95, 283, [[1, "It preserves evidence of the ensemble responding to a player’s difficulty.", "It records the group’s response to one player’s difficulty."]]],
+    [96, 287, [[1, "To make a clear decision before uncertainty disrupts artists’ and audiences’ plans", "To decide in time for performers and audiences to plan"], [2, "To guarantee that the next forecast will predict the weather correctly", "To ensure the later forecast predicts rain accurately"]]],
+    [96, 288, [[0, "Decisions should be judged against information available when they were made.", "The assessment should consider what was known at the time."]]],
+    [98, 292, [[3, "The host has begun to confuse helping the guest with having their own preparation validated.", "The host wants the guest to confirm that the preparations were well judged."]]],
+    [98, 294, [[3, "Preparation should remain open to revision through the guest’s expressed preferences.", "The host should adjust plans in response to the guest’s stated preferences."]]],
+    [100, 298, [[2, "They assess openness without considering the particular story’s prior commitments.", "They neglect the particular expectations raised by this novel."]]],
+    [100, 300, [[3, "Interpretive freedom still needs support in the story’s specific construction.", "Interpretive freedom must be grounded in the structure of the story."]]]
+  ];
+  const parser = new MutationObserver(() => {
+    const source = document.getElementById('reading-challenge-data');
+    // The next sibling confirms the JSON is complete, including on a streamed response.
+    if (!source?.nextElementSibling) return;
+    parser.disconnect();
+    const bank = JSON.parse(source.textContent);
+    if (bank.contentId !== 'reading-speed-practice-1-v1') return;
+    const practice = new Map(bank.passages.filter(p => p.provenance).map(p => [p.id, p]));
+    for (const [id, number, changes] of readingOptionRevisions) {
+      const q = practice.get(id)?.questions.find(question => question.number === number);
+      if (!q || !changes.every(([i, before]) => q.options[i] === before)) continue;
+      for (const [i, , after] of changes) q.options[i] = after;
+    }
+    source.textContent = JSON.stringify(bank);
+  });
+  parser.observe(document.body, {childList: true});
+  document.addEventListener('DOMContentLoaded', () => parser.disconnect(), {once: true});
+})();
