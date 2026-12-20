@@ -9,7 +9,7 @@ import sys
 
 SENSITIVE_NAME = re.compile(
     r"(^|/)(?:\.env(?:\..*)?|\.npmrc|\.pypirc|id_(?:rsa|dsa|ecdsa|ed25519)|"
-    r"[^/]*(?:credential|roshan[-_ ]?backup|study[-_ ]?backup)[^/]*\.(?:json|toml|txt)|"
+    r"[^/]*(?:credential|companion[-_ ]progress|roshan[-_ ](?:reading[-_ ])?(?:backup|results)|study[-_ ]?backup)[^/]*\.(?:json|toml|txt)|"
     r"[^/]+\.(?:key|pem|p12|pfx|kdbx|sqlite3?|db|docx?|xlsx?|xlsm|pdf|zip|7z))$",
     re.I,
 )
@@ -63,6 +63,9 @@ def self_test() -> None:
     assert is_sensitive_name(".env.local")
     assert is_sensitive_name("assets/roshan-backup.json")
     assert is_sensitive_name("media/family-notes.docx")
+    assert is_sensitive_name("companion-progress-wlc-2026-12-20.json")
+    assert is_sensitive_name("exports/Roshan Reading Backup.json")
+    assert is_sensitive_name("Roshan Reading Results.json")
     assert not is_sensitive_name("media/public-pronunciation.mp3")
     assert not is_sensitive_name("fonts/OFL.txt")
     assert not is_sensitive_name("pwa-media-index.json")
